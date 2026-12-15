@@ -5,6 +5,10 @@ defined in [`src/config.h`](src/config.h); the LCD pins are set via build flags
 in [`platformio.ini`](platformio.ini). This file is the human-friendly summary —
 if they ever disagree, the source files win.
 
+**Flag nodes** (the five new boards from 2026-12: Armory, Delta, Compound 2, Compound 3
+and Great Wall) use the same buttons and strip pins, plus the SSD1306 OLED, with no LCD.
+See the full diagram: [wiring-flag-node.svg](wiring-flag-node.svg).
+
 > Board note: avoid GPIO 6–11 (flash). Strapping pins (0, 2, 12, 15) are usable
 > but touchy at boot; the ones in use here (2 for the onboard LED, 5 for the
 > future strip) are fine because we only drive them after boot.
@@ -24,7 +28,7 @@ if they ever disagree, the source files win.
 | 16 | LCD **RST** | reset |
 | 21 | OLED **SDA** | I²C (OLED optional / for flag nodes) |
 | 22 | OLED **SCL** | I²C |
-| 5  | WS2812B strip **DATA** | reserved — not yet wired |
+| 5  | WS2812B strip **DATA** | via a 330–470 Ω resistor |
 
 ---
 
@@ -84,7 +88,7 @@ Used on flag/referee nodes (or for bring-up). Auto-detected at boot.
 
 I²C address `0x3C`.
 
-## WS2812B ownership strip (planned, not yet wired)
+## WS2812B ownership strip
 
 | Strip | ESP32 |
 |-------|-------|
