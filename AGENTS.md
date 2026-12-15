@@ -45,7 +45,7 @@ Every node also has a power switch, a reset button, and USB-C or barrel-jack pow
 ## 2. Where it stands now
 
 - **Firmware** (`src/`, PlatformIO, Arduino-ESP32): `FIRMWARE_VERSION` **47** in [src/config.h](src/config.h).
-- **Server** ([server/](server/): Flask + paho-mqtt + SSE, split into the `airsoft/` package since dash v17): `DASH_VERSION` **19**.
+- **Server** ([server/](server/): Flask + paho-mqtt + SSE, split into the `airsoft/` package since dash v17): `DASH_VERSION` **20**.
 - **Deployed:** 3 control points in sealed enclosures, each powered by a 5 V / 5 A supply
   with no USB access, so they're updated over WiFi (OTA) only:
   - `alpha` = Pink Hallway
@@ -298,8 +298,12 @@ Where to see it:
 `?sim=time` / `?sim=score` link) draws an approximate copy of each box's 320×240 LCD on its
 tile. It mirrors `lcdShowGame()` in [src/lcd.cpp](src/lcd.cpp). Use it to try out screen
 designs in the browser before porting them to firmware. If you change the LCD layout, keep
-`drawBoxScreen()` in `server/app.py` in step with it. Boxes don't report their firmware
-version over MQTT, so the simulated screen shows `v?`.
+`drawBoxScreen()` in `server/templates/dashboard.html` in step with it. Boxes don't report
+their firmware version over MQTT, so the simulated screen shows `v?`.
+- **Flag OLED (dash v20):** with the same control on, flag tiles show their 128×64 SSD1306
+  screen instead, drawn by `drawFlagScreen()` pixel for pixel with the Adafruit GFX 5×7 font
+  (yellow rows 0–15, blue below). It mirrors `oledShowGame()` in [src/oled.cpp](src/oled.cpp);
+  keep the two in step.
 
 **Sleep:** after 10 minutes with no game running and no button presses, the box blanks its
 displays and runs a rainbow LED chase. Any button press, or a game starting, wakes it.
