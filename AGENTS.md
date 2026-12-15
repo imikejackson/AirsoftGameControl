@@ -498,6 +498,12 @@ cd server && /opt/local/anaconda3/envs/airsoft/bin/python app.py   # dashboard o
 | Bench/dev board gamma (not deployed) | `airsoft-controlpoint-gamma.local` | USB on the Linux dev laptop; node ID set 2026-10-17 |
 | New control point **armory** ("Armory") | `airsoft-controlpoint-armory.local` | MAC `e0:8c:fe:42:56:d0`. Flashed v45 and named 2026-12-15; on Ground Control (home WiFi), not yet deployed |
 | New control point **delta** | `airsoft-controlpoint-delta.local` | MAC `e0:8c:fe:40:d7:8c`. Flashed v45 and named 2026-12-15; on Ground Control (home WiFi), not yet deployed |
+| New control point **compound2** ("Compound 2") | `airsoft-controlpoint-compound2.local` | MAC `e0:8c:fe:40:46:8c`. Flashed v45 and named 2026-12-15; on Ground Control (home WiFi), not yet deployed |
+| New control point **compound3** ("Compound 3") | `airsoft-controlpoint-compound3.local` | MAC `e0:8c:fe:41:3a:ec`. Flashed v45 and named 2026-12-15; on Ground Control (home WiFi), not yet deployed |
+
+Node IDs can't contain spaces, because they go into hostnames and MQTT topics. A name with
+spaces gets a lowercase ID with no spaces, and the display name goes in the `NODE_LABELS`
+tables: `server/airsoft/config.py` for the dashboard, and `src/config.h` for the box LCD.
 | Central server / broker | `airsoft-pi.local` | Mosquitto on :1883, dashboard on :8080 |
 
 - **Node IPs move:** they have been .36/.37/.39 and later .49/.50/.52. Always use the `.local`
