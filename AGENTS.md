@@ -44,7 +44,7 @@ Every node also has a power switch, a reset button, and USB-C or barrel-jack pow
 
 ## 2. Where it stands now
 
-- **Firmware** (`src/`, PlatformIO, Arduino-ESP32): `FIRMWARE_VERSION` **46** in [src/config.h](src/config.h).
+- **Firmware** (`src/`, PlatformIO, Arduino-ESP32): `FIRMWARE_VERSION` **47** in [src/config.h](src/config.h).
 - **Server** ([server/](server/): Flask + paho-mqtt + SSE, split into the `airsoft/` package since dash v17): `DASH_VERSION` **19**.
 - **Deployed:** 3 control points in sealed enclosures, each powered by a 5 V / 5 A supply
   with no USB access, so they're updated over WiFi (OTA) only:
@@ -394,7 +394,7 @@ None of these settings travel with the repo:
 
    These values only fill the node's NVS storage on first boot. Deployed nodes keep their
    credentials in NVS.
-2. **OTA callback IP:** [platformio.ini](platformio.ini) `[env:esp32dev_ota]` hardcodes
+2. **OTA callback IP:** [platformio.ini](platformio.ini) `[ota]` (shared by `esp32dev_ota` and `flag_ota`) hardcodes
    `--host_ip=192.168.4.61` (an older Mac dev box). Set it to **this machine's** LAN IP on
    the same network as the nodes (`ip addr`, `ipconfig`, or `ipconfig getifaddr en0`).
    Otherwise espota fails with "No response from the ESP". The setting exists because
@@ -427,7 +427,9 @@ None of these settings travel with the repo:
 ```
 pio run -e esp32dev                                    # build control-point firmware
 pio run -e esp32dev -t upload --upload-port <COMx|/dev/ttyUSBx>        # USB (bench)
-pio run -e esp32dev_ota -t upload --upload-port airsoft-controlpoint-<id>.local   # OTA (deployed)
+pio run -e esp32dev_ota -t upload --upload-port airsoft-controlpoint-<id>.local   # OTA, control points
+pio run -e flag_ota -t upload --upload-port airsoft-flag-<id>.local                 # OTA, flag nodes
+pio run -e flag -t upload --upload-port /dev/ttyUSBx                                # USB, flag nodes
 pio device monitor                                     # serial monitor, 115200 baud
 scp -r server/app.py server/airsoft server/templates server/voice_clips.csv airsoft@airsoft-pi.local:~/airsoft-dashboard/
 scp -r server/sounds/field airsoft@airsoft-pi.local:~/airsoft-dashboard/sounds/          # speaker clips (generated, gitignored)
@@ -496,11 +498,18 @@ cd server && /opt/local/anaconda3/envs/airsoft/bin/python app.py   # dashboard o
 | Control point bravo | `airsoft-controlpoint-bravo.local` | Same |
 | Control point charlie | `airsoft-controlpoint-charlie.local` | Same |
 | Bench/dev board gamma (not deployed) | `airsoft-controlpoint-gamma.local` | USB on the Linux dev laptop; node ID set 2026-10-17 |
-| New control point **armory** ("Armory") | `airsoft-controlpoint-armory.local` | MAC `e0:8c:fe:42:56:d0`. Flashed v45 and named 2026-12-15, then v46 over WiFi; on Ground Control (home WiFi), not yet deployed |
-| New control point **delta** | `airsoft-controlpoint-delta.local` | MAC `e0:8c:fe:40:d7:8c`. Flashed v45 and named 2026-12-15, then v46 over WiFi; on Ground Control (home WiFi), not yet deployed |
-| New control point **compound2** ("Compound 2") | `airsoft-controlpoint-compound2.local` | MAC `e0:8c:fe:40:46:8c`. Flashed v45 and named 2026-12-15, then v46 over WiFi; on Ground Control (home WiFi), not yet deployed |
-| New control point **compound3** ("Compound 3") | `airsoft-controlpoint-compound3.local` | MAC `e0:8c:fe:41:3a:ec`. Flashed v45 and named 2026-12-15, then v46 over WiFi; on Ground Control (home WiFi), not yet deployed |
-| New control point **greatwall** ("Great Wall") | `airsoft-controlpoint-greatwall.local` | MAC `e0:8c:fe:40:a8:30`. Flashed v45 and named 2026-12-15, then v46 over WiFi; on Ground Control (home WiFi), not yet deployed |
+| Flag **armory** ("Armory") | `airsoft-flag-armory.local` | MAC `e0:8c:fe:42:56:d0`, 150-LED strip, SSD1306 OLED. Flashed and named 2026-12-15, flag build v47 over WiFi; on Ground Control (home WiFi), not yet deployed |
+| Flag **delta** ("Delta") | `airsoft-flag-delta.local` | MAC `e0:8c:fe:40:d7:8c`, 150-LED strip, SSD1306 OLED. Flashed and named 2026-12-15, flag build v47 over WiFi; on Ground Control (home WiFi), not yet deployed |
+| Flag **compound2** ("Compound 2") | `airsoft-flag-compound2.local` | MAC `e0:8c:fe:40:46:8c`, 150-LED strip, SSD1306 OLED. Flashed and named 2026-12-15, flag build v47 over WiFi; on Ground Control (home WiFi), not yet deployed |
+| Flag **compound3** ("Compound 3") | `airsoft-flag-compound3.local` | MAC `e0:8c:fe:41:3a:ec`, 150-LED strip, SSD1306 OLED. Flashed and named 2026-12-15, flag build v47 over WiFi; on Ground Control (home WiFi), not yet deployed |
+| Flag **greatwall** ("Great Wall") | `airsoft-flag-greatwall.local` | MAC `e0:8c:fe:40:a8:30`, 150-LED strip, SSD1306 OLED. Flashed and named 2026-12-15, flag build v47 over WiFi; on Ground Control (home WiFi), not yet deployed |
+
+**The five flag nodes** were flashed as control points by mistake, then switched to the
+**flag build** (v47) on 2026-12-15. The flag build reports under `airsoft/flag/<id>`,
+uses the hostname `airsoft-flag-<id>`, and has `NUM_LEDS` = 150. Domination only scores
+`controlpoint` boxes, so flags never count as capture points. **Flag game logic isn't
+designed yet:** they currently run the control-point logic (timers and all) under the flag
+type. The OLED is auto-detected (confirmed working on Great Wall).
 
 Node IDs can't contain spaces, because they go into hostnames and MQTT topics. A name with
 spaces gets a lowercase ID with no spaces, and the display name goes in the `NODE_LABELS`

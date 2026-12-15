@@ -14,7 +14,7 @@
 // Simple monotonic integer. Increment by 1 on EVERY firmware change. Shown on
 // the e-paper so you can confirm which build a node is running — especially
 // useful for spotting whether an OTA push actually took.
-#define FIRMWARE_VERSION 46
+#define FIRMWARE_VERSION 47
 
 // ---------------------------------------------------------------------------
 // Node type selection
@@ -203,7 +203,11 @@
 // strip from a separate 5V supply (share ground with the ESP32). Shows the
 // owning team's color, a progress-fill during a capture, and a dim idle glow
 // when neutral. SET NUM_LEDS to your strip's actual LED count.
-#define NUM_LEDS       300
+#if NODE_TYPE == NODE_TYPE_FLAG
+#define NUM_LEDS       150    // flag nodes: 150-LED strips
+#else
+#define NUM_LEDS       300    // control points: 300-LED strips
+#endif
 #define LED_BRIGHTNESS 120    // global brightness 0-255
 
 // Owner "chase" animation: while a team holds the point, a bright comet of the
