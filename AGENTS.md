@@ -496,6 +496,8 @@ cd server && /opt/local/anaconda3/envs/airsoft/bin/python app.py   # dashboard o
 | Control point bravo | `airsoft-controlpoint-bravo.local` | Same |
 | Control point charlie | `airsoft-controlpoint-charlie.local` | Same |
 | Bench/dev board gamma (not deployed) | `airsoft-controlpoint-gamma.local` | USB on the Linux dev laptop; node ID set 2026-10-17 |
+| New control point **armory** ("Armory") | `airsoft-controlpoint-armory.local` | MAC `e0:8c:fe:42:56:d0`. Flashed v45 and named 2026-12-15; on Ground Control (home WiFi), not yet deployed |
+| New control point **delta** | `airsoft-controlpoint-delta.local` | MAC `e0:8c:fe:40:d7:8c`. Flashed v45 and named 2026-12-15; on Ground Control (home WiFi), not yet deployed |
 | Central server / broker | `airsoft-pi.local` | Mosquitto on :1883, dashboard on :8080 |
 
 - **Node IPs move:** they have been .36/.37/.39 and later .49/.50/.52. Always use the `.local`
