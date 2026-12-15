@@ -44,8 +44,8 @@ Every node also has a power switch, a reset button, and USB-C or barrel-jack pow
 
 ## 2. Where it stands now
 
-- **Firmware** (`src/`, PlatformIO, Arduino-ESP32): `FIRMWARE_VERSION` **45** in [src/config.h](src/config.h).
-- **Server** ([server/](server/): Flask + paho-mqtt + SSE, split into the `airsoft/` package since dash v17): `DASH_VERSION` **18**.
+- **Firmware** (`src/`, PlatformIO, Arduino-ESP32): `FIRMWARE_VERSION` **46** in [src/config.h](src/config.h).
+- **Server** ([server/](server/): Flask + paho-mqtt + SSE, split into the `airsoft/` package since dash v17): `DASH_VERSION` **19**.
 - **Deployed:** 3 control points in sealed enclosures, each powered by a 5 V / 5 A supply
   with no USB access, so they're updated over WiFi (OTA) only:
   - `alpha` = Pink Hallway
@@ -496,10 +496,11 @@ cd server && /opt/local/anaconda3/envs/airsoft/bin/python app.py   # dashboard o
 | Control point bravo | `airsoft-controlpoint-bravo.local` | Same |
 | Control point charlie | `airsoft-controlpoint-charlie.local` | Same |
 | Bench/dev board gamma (not deployed) | `airsoft-controlpoint-gamma.local` | USB on the Linux dev laptop; node ID set 2026-10-17 |
-| New control point **armory** ("Armory") | `airsoft-controlpoint-armory.local` | MAC `e0:8c:fe:42:56:d0`. Flashed v45 and named 2026-12-15; on Ground Control (home WiFi), not yet deployed |
-| New control point **delta** | `airsoft-controlpoint-delta.local` | MAC `e0:8c:fe:40:d7:8c`. Flashed v45 and named 2026-12-15; on Ground Control (home WiFi), not yet deployed |
-| New control point **compound2** ("Compound 2") | `airsoft-controlpoint-compound2.local` | MAC `e0:8c:fe:40:46:8c`. Flashed v45 and named 2026-12-15; on Ground Control (home WiFi), not yet deployed |
-| New control point **compound3** ("Compound 3") | `airsoft-controlpoint-compound3.local` | MAC `e0:8c:fe:41:3a:ec`. Flashed v45 and named 2026-12-15; on Ground Control (home WiFi), not yet deployed |
+| New control point **armory** ("Armory") | `airsoft-controlpoint-armory.local` | MAC `e0:8c:fe:42:56:d0`. Flashed v45 and named 2026-12-15, then v46 over WiFi; on Ground Control (home WiFi), not yet deployed |
+| New control point **delta** | `airsoft-controlpoint-delta.local` | MAC `e0:8c:fe:40:d7:8c`. Flashed v45 and named 2026-12-15, then v46 over WiFi; on Ground Control (home WiFi), not yet deployed |
+| New control point **compound2** ("Compound 2") | `airsoft-controlpoint-compound2.local` | MAC `e0:8c:fe:40:46:8c`. Flashed v45 and named 2026-12-15, then v46 over WiFi; on Ground Control (home WiFi), not yet deployed |
+| New control point **compound3** ("Compound 3") | `airsoft-controlpoint-compound3.local` | MAC `e0:8c:fe:41:3a:ec`. Flashed v45 and named 2026-12-15, then v46 over WiFi; on Ground Control (home WiFi), not yet deployed |
+| New control point **greatwall** ("Great Wall") | `airsoft-controlpoint-greatwall.local` | MAC `e0:8c:fe:40:a8:30`. Flashed v45 and named 2026-12-15, then v46 over WiFi; on Ground Control (home WiFi), not yet deployed |
 
 Node IDs can't contain spaces, because they go into hostnames and MQTT topics. A name with
 spaces gets a lowercase ID with no spaces, and the display name goes in the `NODE_LABELS`
