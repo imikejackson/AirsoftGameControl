@@ -21,6 +21,7 @@ class KothClassic(Mode):
     name = "koth_classic"
     label = "King of the Hill (Classic)"
     active_types = ("flag",)
+    show_hold_time = False          # only who holds each flag matters
 
     def init(self, game):
         game["koth"] = {"red": 0, "blue": 0, "neutral": 0}

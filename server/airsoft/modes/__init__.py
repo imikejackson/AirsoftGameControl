@@ -12,6 +12,9 @@ class Mode:
     # Node types that play in this mode. The rest stand by (rainbow, buttons
     # off) and are hidden on the dashboard. Sent to nodes as "active".
     active_types = ("controlpoint",)
+    # Show each point's per-team hold time on the dashboard tiles. Off = the
+    # tile shows only the point's name and who holds it.
+    show_hold_time = True
 
     def init(self, game):
         """Add this mode's default keys to the game dict (at startup)."""

@@ -58,7 +58,8 @@ def game_payload():
         p = {"kind": "game", "running": game["running"],
              "remaining_s": int(round(game["remaining_s"])),
              "duration_s": game["duration_s"], "mode": game["mode"],
-             "active": list(modes.current(game["mode"]).active_types)}
+             "active": list(modes.current(game["mode"]).active_types),
+             "show_time": modes.current(game["mode"]).show_hold_time}
         for m in modes.ALL:
             p.update(m.payload(game))
         sc = modes.current(game["mode"]).score(game)

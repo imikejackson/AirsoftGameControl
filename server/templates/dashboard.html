@@ -56,6 +56,12 @@
   .row.red  { background:#2a1416; }  .row.red.own  { background:#c0212e; }
   .row.blue { background:#121a2e; }  .row.blue.own { background:#1f4fd0; }
   .row.own .t { color:#fff; }
+  /* Modes where hold time doesn't matter (King of the Hill): one owner band instead. */
+  .row.owner { display:none; justify-content:center; padding:22px 14px;
+        font-size:30px; font-weight:800; letter-spacing:.12em; background:#20242b; color:#7d8794; }
+  .row.owner.red { background:#c0212e; color:#fff; } .row.owner.blue { background:#1f4fd0; color:#fff; }
+  body.notime .row.red, body.notime .row.blue { display:none; }
+  body.notime .row.owner { display:flex; }
   .foot { padding:8px 14px; font-size:12px; color:#7d8794; display:flex;
           align-items:center; justify-content:space-between; border-top:1px solid #262b33; }
   .foot .cap { color:#ffcf5c; font-weight:600; }
@@ -492,6 +498,7 @@ function ensureTile(key){
     </div>
     <div class="row red"><span class="lbl">RED</span><span class="t rt">0:00</span></div>
     <div class="row blue"><span class="lbl">BLUE</span><span class="t bt">0:00</span></div>
+    <div class="row owner"></div>
     <div class="foot"><span class="cap"></span><span class="sig refonly"></span><button class="reset refonly">Reset</button></div>
     <div class="conn refonly"></div>
     <div class="lcdsim"><canvas width="320" height="240"></canvas><div class="cap2"></div></div>`;
@@ -670,6 +677,12 @@ function render(){
     const rRow = el.querySelector('.row.red'), bRow = el.querySelector('.row.blue');
     rRow.classList.toggle('own', n.data.owner === 'red' && !n.stale);
     bRow.classList.toggle('own', n.data.owner === 'blue' && !n.stale);
+    // Owner band: the last reported owner even when offline (King of the Hill
+    // still counts it; the dimmed tile and "offline" footer show the dropout).
+    const own = n.data.owner || 'none';
+    const ob = el.querySelector('.row.owner');
+    ob.className = 'row owner' + (own === 'red' || own === 'blue' ? ' ' + own : '');
+    ob.textContent = own === 'red' ? 'RED' : own === 'blue' ? 'BLUE' : 'NEUTRAL';
     el.querySelector('.rt').textContent = fmt(liveSecs(n,'red'));
     el.querySelector('.bt').textContent = fmt(liveSecs(n,'blue'));
     renderSignal(el.querySelector('.sig'), n);
@@ -765,6 +778,7 @@ es.onmessage = (e) => {
       }
     }
     const activeChanged = String(d.active) !== String(game.active);
+    document.body.classList.toggle('notime', d.show_time === false);
     game = d; renderGame(); if (simMode !== 'off' || activeChanged) render(); return;
   }
   const key = d.type + '/' + d.id;
