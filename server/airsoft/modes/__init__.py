@@ -40,6 +40,25 @@ class Mode:
         """Extra fields for the browser game payload (always, any mode)."""
         return {}
 
+    def score(self, game):
+        """(red, blue) team scores for a mode with a red-vs-blue result, else
+        None. Drives the winner callout, the dashboard result and score_red /
+        score_blue in airsoft/game/state."""
+        return None
+
+    def winner(self, game):
+        """'red', 'blue' or 'tie' from score(), or None for modes without one."""
+        s = self.score(game)
+        if s is None:
+            return None
+        red, blue = s
+        return "red" if red > blue else "blue" if blue > red else "tie"
+
+    def end_clip(self, game):
+        """Field-speaker clip when the clock runs out (None = say nothing)."""
+        w = self.winner(game)
+        return f"over_{w}" if w else None
+
     def node_fields(self, p):
         """Extra fields for airsoft/game/state while this mode is selected.
         p is the browser payload."""
@@ -55,11 +74,21 @@ class Mode:
         return None
 
 
+def owners(node_type):
+    """{node id: owner} for every node of node_type the server has heard from,
+    each at its last reported owner ('red' / 'blue' / 'none')."""
+    from .. import hub
+    with hub.nodes_lock:
+        return {n.get("id"): n.get("owner", "none") for n in hub.nodes.values()
+                if n.get("type") == node_type}
+
+
 from .domination import Domination  # noqa: E402
+from .koth import KothClassic       # noqa: E402
 from .rush import Rush              # noqa: E402
 from .timer import Timer            # noqa: E402
 
-ALL = [Domination(), Rush(), Timer()]
+ALL = [Domination(), Rush(), KothClassic(), Timer()]   # menu order
 BY_NAME = {m.name: m for m in ALL}
 
 

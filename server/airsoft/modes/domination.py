@@ -106,9 +106,9 @@ class Domination(Mode):
                         "red_mult": round(d["red_mult"], 2),
                         "blue_mult": round(d["blue_mult"], 2)}}
 
-    def node_fields(self, p):
-        # Team scores, for any box display that wants them (ignored otherwise).
-        return {"score_red": p["dom"]["red"], "score_blue": p["dom"]["blue"]}
+    def score(self, game):
+        d = game["dom"]
+        return int(d["red"]), int(d["blue"])
 
     def signature(self, game):
         d = game["dom"]

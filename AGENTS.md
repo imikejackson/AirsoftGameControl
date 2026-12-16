@@ -45,7 +45,7 @@ Every node also has a power switch, a reset button, and USB-C or barrel-jack pow
 ## 2. Where it stands now
 
 - **Firmware** (`src/`, PlatformIO, Arduino-ESP32): `FIRMWARE_VERSION` **48** in [src/config.h](src/config.h).
-- **Server** ([server/](server/): Flask + paho-mqtt + SSE, split into the `airsoft/` package since dash v17): `DASH_VERSION` **21**.
+- **Server** ([server/](server/): Flask + paho-mqtt + SSE, split into the `airsoft/` package since dash v17): `DASH_VERSION` **22**.
 - **Deployed:** 3 control points in sealed enclosures, each powered by a 5 V / 5 A supply
   with no USB access, so they're updated over WiFi (OTA) only:
   - `alpha` = Pink Hallway
@@ -62,6 +62,10 @@ Every node also has a power switch, a reset button, and USB-C or barrel-jack pow
     (`server/airsoft/modes/rush.py`).
   - **Timer (dash v18):** just the game clock, for games the boxes don't run, such as
     fabric-flag King of the Hill. The field-speaker callouts and reminders carry the game.
+  - **King of the Hill (Classic) (dash v22):** flags only. The team holding the most
+    flags when time runs out wins; hold time doesn't matter. Each flag counts at its last
+    reported owner, even if it has dropped off WiFi (it still shows that color), and the
+    count freezes at time-up. Built and tested on the bench, not yet played.
 - **Other features that work end to end:**
   - ST7789 LCD scoreboard, plus an optional OLED.
   - A 300-LED strip per node.
@@ -220,9 +224,9 @@ airsoft/game/command                       # Server commands to all nodes (reset
   - "Game on" when a round starts.
   - Time callouts at 10:00, 5:00, 1:00, 0:30 and 0:10. Callouts longer than the round are
     skipped.
-  - When time runs out: Timer mode says "Time! Game over.", Domination announces the
-    winner from the server's scores, and Rush stays silent (its endings aren't wired up
-    yet).
+  - When time runs out the announcer plays the mode's `end_clip()`: the winner for any
+    mode with a red-vs-blue `score()` (Domination, King of the Hill), "Time! Game over."
+    in Timer, and nothing in Rush (its endings aren't wired up yet).
   - Reminders repeat every N minutes of game time, so pausing pauses them. The first plays
     come about 1 minute in, staggered 25 s apart. A reminder due within 12 s of a callout
     waits 15 s, and none play in the last 15 s of a round.
@@ -244,8 +248,8 @@ airsoft/game/command                       # Server commands to all nodes (reset
 
 **Which points play in each mode (dash v21, firmware v48):**
 - Each mode lists the node types it uses in `active_types` (`airsoft/modes/`). The default
-  is control points only. Domination and Rush use control points, Timer uses none, and the
-  planned flag modes will use `("flag",)`. A mode may list both types.
+  is control points only. Domination and Rush use control points, Timer uses none, and
+  King of the Hill uses `("flag",)`. A mode may list both types.
 - The list goes out as `"active"` in `airsoft/game/state`. A node whose type isn't listed
   goes to **standby**: neutral with its timers zeroed, buttons ignored, displays blank and
   the sleep rainbow on the strip. It rejoins as soon as a mode that uses it is selected.
@@ -255,6 +259,12 @@ airsoft/game/command                       # Server commands to all nodes (reset
   is in play (Timer) everyone sees "No points are in play".
 - **Keep the architecture open:** the user wants to keep adding modes for either the
   control points or the flags, so keep mode rules on the server and the nodes generic.
+- **Adding a mode** is one module in `airsoft/modes/` plus an entry in `ALL` (which is
+  also the dashboard's menu order; the menu and labels come from the server). A mode with
+  a red-vs-blue result only has to return `score(game)` = (red, blue): the winner
+  callout, the dashboard's result panel, the browser announcements and
+  `score_red`/`score_blue` in `airsoft/game/state` all follow from it.
+  `modes.owners(node_type)` gives every node's last reported owner.
 
 **Player view and referee PIN (dash v14):**
 - Anyone on the field WiFi can open `/`. It shows no controls.
@@ -528,9 +538,10 @@ cd server && /opt/local/anaconda3/envs/airsoft/bin/python app.py   # dashboard o
 **flag build** (v47) on 2026-12-15. The flag build reports under `airsoft/flag/<id>`,
 uses the hostname `airsoft-flag-<id>`, and has `NUM_LEDS` = 150. Domination only scores
 `controlpoint` boxes, so flags never count as capture points. Flags stand by (rainbow)
-in Domination, Rush and Timer. **Flag game logic isn't designed yet:** when in play they
-run the control-point logic (timers and all) under the flag type. The planned flag modes
-are **King of the Hill (Classic)** and **King of the Hill (Random)**. The OLED is auto-detected (confirmed working on Great Wall).
+in Domination, Rush and Timer, and play in King of the Hill. In play they still run the
+control-point logic (instant capture, per-team timers) under the flag type; the server
+decides what counts. King of the Hill (Classic) is built; **King of the Hill (Random)**
+is planned. The OLED is auto-detected (confirmed working on Great Wall).
 
 Node IDs can't contain spaces, because they go into hostnames and MQTT topics. A name with
 spaces gets a lowercase ID with no spaces, and the display name goes in the `NODE_LABELS`
@@ -662,8 +673,9 @@ tables: `server/airsoft/config.py` for the dashboard, and `src/config.h` for the
    - The lamps are dim on 5 V; add a 12 V lamp supply for full brightness.
 2. **Flag and referee node types** (`game_flag.cpp`, `game_referee.cpp`), layered on the
    shared base (§1, §4).
-3. **Flag modes: King of the Hill (Classic) and King of the Hill (Random)** (named by the
-   user 2026-12-15; rules not yet discussed), then Capture-All-Flags and Classic CTF.
+3. **Flag modes:** King of the Hill (Random) (named by the user 2026-12-15; rules not yet
+   discussed; Classic is built), then Capture-All-Flags and Classic CTF. A flag OLED screen
+   for these modes isn't designed yet.
 4. **MQTT `set_wifi` command plus a dashboard control,** for re-pointing sealed boxes. The
    serial `wifi <ssid> <pass>` command already exists in network.cpp, but it needs a USB
    cable, which sealed boxes don't have.

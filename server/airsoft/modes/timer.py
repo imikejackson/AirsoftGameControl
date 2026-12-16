@@ -8,3 +8,6 @@ class Timer(Mode):
     name = "timer"
     label = "Timer"
     active_types = ()   # every node stands by
+
+    def end_clip(self, game):
+        return "time_up"

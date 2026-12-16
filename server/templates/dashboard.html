@@ -123,6 +123,8 @@
   #results .rtable td.lead { text-decoration:underline; text-underline-offset:4px; }
   #results .rwin { margin-top:12px; font-size:22px; font-weight:800; letter-spacing:.04em; }
   #results .rwin .ww-red { color:#ff6b6b; } #results .rwin .ww-blue { color:#6b9bff; }
+  /* Count modes (King of the Hill): the score IS the points held; no rate or time. */
+  #results.count .rate, #results.count .nn, #results.count .tt { display:none; }
   /* Rush panel */
   #rushpanel { display:none; margin:14px 18px 0; padding:16px 20px; border-radius:12px;
         background:#15181d; border:1px solid #3a414c; }
@@ -166,10 +168,8 @@
     <span id="modeTxt" class="playeronly"></span>
     <label class="ctl refonly">Mode
       <select id="mode" class="sel" title="Game mode">
-        <option value="domination">Domination</option>
-        <option value="rush">Rush</option>
-        <option value="timer">Timer</option>
-      </select></label>
+        {% for m in modes %}<option value="{{ m.name }}">{{ m.label }}</option>
+        {% endfor %}      </select></label>
     <label class="ctl refonly"><input id="minutes" type="number" min="1" max="120" value="15"> min</label>
     <button class="btn go refonly" id="startStop">Start</button>
     <button class="btn danger refonly" id="resetAll">Reset All</button>
@@ -214,7 +214,7 @@
 <div id="results">
   <div class="rtitle"></div>
   <div class="scroll"><table class="rtable">
-    <thead><tr><th>Team</th><th>Score</th><th>Rate</th><th>Points Held</th><th>Total Held Time</th></tr></thead>
+    <thead><tr><th>Team</th><th class="sch">Score</th><th class="rate">Rate</th><th class="nn">Points Held</th><th class="tt">Total Held Time</th></tr></thead>
     <tbody>
       <tr class="r-red"><td class="tm">RED</td><td class="sc"></td><td class="rate"></td><td class="nn"></td><td class="tt"></td></tr>
       <tr class="r-blue"><td class="tm">BLUE</td><td class="sc"></td><td class="rate"></td><td class="nn"></td><td class="tt"></td></tr>
@@ -292,9 +292,8 @@ function gameStats(){
     if (d.owner==='red') redN++; else if (d.owner==='blue') blueN++; }
   return {redT, blueT, redN, blueN};
 }
-// Domination is score-based: the server's game.dom scores decide the winner.
-function domScores(){ const d = game.dom || {}; return {red: d.red||0, blue: d.blue||0}; }
-function winnerText(){ const s = domScores();
+// The winner comes from game.score (any mode with a red-vs-blue score).
+function winnerText(s){
   if (s.red > s.blue) return {team:'red', say:'Red wins, ' + s.red + ' to ' + s.blue};
   if (s.blue > s.red) return {team:'blue', say:'Blue wins, ' + s.blue + ' to ' + s.red};
   return {team:null, say:"it's a tie at " + s.red}; }
@@ -392,30 +391,41 @@ function rateHtml(ppm, mult){
   return r;
 }
 function renderResults(){
-  if (game.mode !== 'domination'){ resultsEl.style.display = 'none'; return; }  // domination only
-  const dom = game.dom || {red:0, blue:0, red_ppm:0, blue_ppm:0, red_mult:1, blue_mult:1};
+  // Any mode with a red-vs-blue score (game.score) except Rush, which has its own panel.
+  const sc = game.score;
+  if (!sc || game.mode === 'rush'){ resultsEl.style.display = 'none'; return; }
+  const isDom = game.mode === 'domination';
   const over = !game.running && game.remaining_s < game.duration_s;
-  const {redT, blueT, redN, blueN} = gameStats();
   const q = s => resultsEl.querySelector(s);
   resultsEl.style.display = 'block';
-  q('.rtitle').textContent = game.running ? 'SCORE'
-      : (game.remaining_s === 0 ? 'GAME OVER — TIME!' : (over ? 'GAME STOPPED' : 'READY'));
-  q('.r-red .sc').textContent = dom.red;     q('.r-blue .sc').textContent = dom.blue;
-  q('.r-red .rate').innerHTML = rateHtml(dom.red_ppm, dom.red_mult);
-  q('.r-blue .rate').innerHTML = rateHtml(dom.blue_ppm, dom.blue_mult);
-  q('.r-red .nn').textContent = redN;        q('.r-blue .nn').textContent = blueN;
-  q('.r-red .tt').textContent = fmt(redT);   q('.r-blue .tt').textContent = fmt(blueT);
-  q('.r-red .sc').classList.toggle('lead', dom.red > dom.blue);
-  q('.r-blue .sc').classList.toggle('lead', dom.blue > dom.red);
-  const lead = dom.red > dom.blue ? ['RED','ww-red'] : dom.blue > dom.red ? ['BLUE','ww-blue'] : null;
-  const by = Math.abs(dom.red - dom.blue);
+  resultsEl.classList.toggle('count', !isDom);
+  const unit = n => n + (n === 1 ? ' flag' : ' flags');
+  const neutral = !isDom && game.koth ? game.koth.neutral : 0;
+  q('.sch').textContent = isDom ? 'Score' : 'Flags';
+  q('.rtitle').textContent = (game.running ? (isDom ? 'SCORE' : 'FLAGS HELD')
+      : (game.remaining_s === 0 ? 'GAME OVER — TIME!' : (over ? 'GAME STOPPED' : 'READY')))
+      + (neutral ? ' · ' + neutral + ' neutral' : '');
+  q('.r-red .sc').textContent = sc.red;     q('.r-blue .sc').textContent = sc.blue;
+  q('.r-red .sc').classList.toggle('lead', sc.red > sc.blue);
+  q('.r-blue .sc').classList.toggle('lead', sc.blue > sc.red);
+  if (isDom){
+    const dom = game.dom || {red_ppm:0, blue_ppm:0, red_mult:1, blue_mult:1};
+    const {redT, blueT, redN, blueN} = gameStats();
+    q('.r-red .rate').innerHTML = rateHtml(dom.red_ppm, dom.red_mult);
+    q('.r-blue .rate').innerHTML = rateHtml(dom.blue_ppm, dom.blue_mult);
+    q('.r-red .nn').textContent = redN;        q('.r-blue .nn').textContent = blueN;
+    q('.r-red .tt').textContent = fmt(redT);   q('.r-blue .tt').textContent = fmt(blueT);
+  }
+  const lead = sc.red > sc.blue ? ['RED','ww-red'] : sc.blue > sc.red ? ['BLUE','ww-blue'] : null;
+  const hi = Math.max(sc.red, sc.blue), lo = Math.min(sc.red, sc.blue);
+  const margin = isDom ? ' by ' + (hi - lo) : ', ' + unit(hi) + ' to ' + lo;
   if (over) {
     q('.rwin').innerHTML = lead
-        ? ('WINNER: <span class="'+lead[1]+'">'+lead[0]+'</span> by ' + by)
-        : 'TIE at ' + dom.red;
+        ? ('WINNER: <span class="'+lead[1]+'">'+lead[0]+'</span>' + margin)
+        : (isDom ? 'TIE at ' + sc.red : 'TIE, ' + unit(sc.red) + ' each');
   } else if (game.running) {
     q('.rwin').innerHTML = lead
-        ? ('<span class="'+lead[1]+'">'+lead[0]+'</span> leads by ' + by) : 'Tied';
+        ? ('<span class="'+lead[1]+'">'+lead[0]+'</span> leads' + margin) : 'Tied';
   } else {
     q('.rwin').textContent = '';
   }
@@ -639,7 +649,7 @@ if (IS_REF) fetch('/api/connlog').then(r => r.ok ? r.json() : []).then(list => {
   connEvents.push(...list); renderConnLog(); }).catch(() => {});
 
 const ALL_TYPES = ['controlpoint', 'flag', 'referee'];
-const MODE_LABELS = {domination:'Domination', rush:'Rush', timer:'Timer'};
+const MODE_LABELS = {{ mode_labels|safe }};   // from the server's modes list
 function render(){
   const now = Date.now();
   const active = game.active || ALL_TYPES;   // node types the current mode uses
@@ -726,7 +736,7 @@ es.onmessage = (e) => {
     rushCtl.style.display = isRush ? 'inline-flex' : 'none';
     domCtl.style.display = (d.mode === 'domination') ? 'inline-flex' : 'none';
     if (d.catchup) catchupSel.value = d.catchup;
-    document.getElementById('modeTxt').textContent = (d.mode || 'domination').toUpperCase();
+    document.getElementById('modeTxt').textContent = (MODE_LABELS[d.mode] || d.mode || '').toUpperCase();
     document.getElementById('catchupTxt').textContent =
         'Catch-up: ' + cap(d.catchup || 'off') + ' — a team that falls far behind scores faster.';
     if (d.attacker) attackerSel.value = d.attacker;
@@ -742,12 +752,12 @@ es.onmessage = (e) => {
           if (nr.result && !pr.result)
             say(nr.result === 'attackers' ? cap(atk)+' attackers win.' : cap(def)+' defenders win.');
         }
-      } else if (d.mode === 'domination') {
+      } else if (d.score) {            // any mode with a red-vs-blue score
         const mins = Math.round(d.duration_s/60);
         if (!prev.running && d.running) {
           announce('start', 'Game on. ' + mins + (mins===1?' minute.':' minutes.'), 'blue');
         } else if (prev.running && !d.running && d.remaining_s === 0) {
-          const w = winnerText();
+          const w = winnerText(d.score);
           announce('over_' + (w.team||'tie'), 'Time! ' + w.say + '.', w.team||'red');
         } else if (prev.running && d.running && prev.remaining_s > 60 && d.remaining_s <= 60) {
           announce('one_minute', 'One minute remaining.', null);

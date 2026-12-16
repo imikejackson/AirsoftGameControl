@@ -10,7 +10,7 @@ Run it before and after server changes; every check should pass both times.
                                       [--full]
 
 --full adds the slow checks (a 30 s "silent" drop). Uses fake box ids "zt1" and
-"zt2", plus "alpha" for Rush (whose bomb order is fixed), so run it against a
+"zt2", fake flags "zf1" to "zf3", plus "alpha" for Rush (whose bomb order is fixed), so run it against a
 bench broker, NEVER the field server during a game. Restart the dashboard
 afterwards to clear the fake tiles.
 """
@@ -218,6 +218,35 @@ box("alpha", "status", "offline")
 
 print("tiles")
 check("dashboard's own rush topics don't create tiles", tile("bravo") is None)
+
+print("king of the hill (classic)")
+def flag(nid, kind, payload):
+    mq.publish(f"airsoft/flag/{nid}/{kind}",
+               payload if isinstance(payload, str) else json.dumps(payload))
+check("switch to KotH Classic", cmd({"scope": "game", "action": "setmode", "mode": "koth_classic"})[0] == 200)
+time.sleep(0.6)
+gs = json.loads(retained.get("airsoft/game/state", "{}"))
+check("only flags are active", gs.get("active") == ["flag"], gs.get("active"))
+cmd({"scope": "game", "action": "start", "minutes": 0.1})        # a 6 s round
+time.sleep(1)   # Start resets the real flags to neutral; then the fakes report
+for nid, owner in (("zf1", "red"), ("zf2", "red"), ("zf3", "blue")):
+    flag(nid, "status", "online")
+    flag(nid, "state", {"owner": owner, "red_s": 0, "blue_s": 0})
+time.sleep(1.5)
+g = game()
+check("flags counted: red leads by 1", g and g["score"]["red"] - g["score"]["blue"] == 1, g and g.get("koth"))
+time.sleep(5)
+g = game()
+check("round ended", g and not g["running"] and g["remaining_s"] == 0)
+before = dict(g["score"])
+flag("zf3", "state", {"owner": "red", "red_s": 0, "blue_s": 0})   # too late
+time.sleep(1.5)
+check("count frozen after time up", game()["score"] == before, (before, game()["score"]))
+gs = json.loads(retained.get("airsoft/game/state", "{}"))
+check("flags get score_red in game/state", gs.get("score_red") == before["red"], gs)
+for nid in ("zf1", "zf2", "zf3"):
+    flag(nid, "status", "offline")
+cmd({"scope": "game", "action": "setmode", "mode": "domination"})
 
 print()
 print(f"{'ALL PASSED' if not failures else str(len(failures)) + ' FAILED: ' + ', '.join(failures)}")

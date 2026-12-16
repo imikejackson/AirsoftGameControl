@@ -3,9 +3,9 @@
   round start     "Game on."
   time callouts   when the clock crosses 10:00, 5:00, 1:00, 0:30, 0:10 (each
                   switchable; ones longer than the round are skipped)
-  time up         Timer mode: "Time! Game over."  Domination: the winner,
-                  from the server's own scores.  Rush: nothing (it has its
-                  own endings)
+  time up         the mode's end_clip(): the winner for modes with a red-vs-blue
+                  score (Domination, King of the Hill), "Time! Game over." in
+                  Timer, nothing in Rush (it has its own endings)
   reminders       each enabled reminder repeats every N minutes of GAME time
                   (pausing the clock pauses them), first plays staggered so
                   they don't stack, and a reminder due within REMINDER_GAP_S
@@ -18,7 +18,7 @@ import csv
 import os
 import threading
 
-from . import audio, config, hub, settings
+from . import audio, config, hub, modes, settings
 
 CALLOUTS = [            # (id = clip name, seconds remaining when it plays, label)
     ("start", None, "Game on (round start)"),
@@ -115,19 +115,13 @@ def set_reminder(clip, on=None, every_min=None):
     return True
 
 
-def _domination_winner_clip(game):
-    d = game.get("dom") or {}
-    red, blue = int(d.get("red", 0)), int(d.get("blue", 0))
-    return "over_red" if red > blue else "over_blue" if blue > red else "over_tie"
-
-
 def tick():
     """Called by the clock loop every tick (no lock held)."""
     with hub.game_lock:
         g = hub.game
         running, remaining = g["running"], g["remaining_s"]
         duration, mode, rnd = g["duration_s"], g["mode"], g.get("round", 0)
-        winner_clip = _domination_winner_clip(g) if mode == "domination" else None
+        end_clip = modes.current(mode).end_clip(g)
     elapsed = duration - remaining
     say = []
     with _lock:
@@ -148,11 +142,8 @@ def tick():
                 if mark is None or not _callouts[cid]:
                     continue
                 if mark == 0:
-                    if time_ran_out:
-                        if mode == "domination":
-                            say.append(winner_clip)
-                        elif mode == "timer":
-                            say.append("time_up")
+                    if time_ran_out and end_clip:
+                        say.append(end_clip)
                 elif mark < duration and prev > mark >= remaining:
                     say.append(cid)
         # Reminders, in game time.

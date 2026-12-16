@@ -61,6 +61,9 @@ def game_payload():
              "active": list(modes.current(game["mode"]).active_types)}
         for m in modes.ALL:
             p.update(m.payload(game))
+        sc = modes.current(game["mode"]).score(game)
+        if sc is not None:                 # this mode has a red-vs-blue score
+            p["score"] = {"red": sc[0], "blue": sc[1]}
         return p
 
 
@@ -70,6 +73,8 @@ def publish_game():
     p = game_payload()
     node = {"running": p["running"], "remaining_s": p["remaining_s"],
             "duration_s": p["duration_s"], "mode": p["mode"], "active": p["active"]}
+    if "score" in p:   # team scores, for any node display that wants them
+        node.update(score_red=p["score"]["red"], score_blue=p["score"]["blue"])
     node.update(modes.current(p["mode"]).node_fields(p))
     publish("airsoft/game/state", json.dumps(node), retain=True)
     broadcast(p)

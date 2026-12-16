@@ -29,7 +29,8 @@ def _no_store(resp):
 def _page(ref):
     return _no_store(Response(render_template(
         "dashboard.html", ver=config.DASH_VERSION, ref=ref,
-        labels=json.dumps(config.NODE_LABELS))))
+        labels=json.dumps(config.NODE_LABELS), modes=modes.ALL,
+        mode_labels=json.dumps({m.name: m.label for m in modes.ALL}))))
 
 
 @app.route("/")
