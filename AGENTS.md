@@ -45,7 +45,7 @@ Every node also has a power switch, a reset button, and USB-C or barrel-jack pow
 ## 2. Where it stands now
 
 - **Firmware** (`src/`, PlatformIO, Arduino-ESP32): `FIRMWARE_VERSION` **48** in [src/config.h](src/config.h).
-- **Server** ([server/](server/): Flask + paho-mqtt + SSE, split into the `airsoft/` package since dash v17): `DASH_VERSION` **23**.
+- **Server** ([server/](server/): Flask + paho-mqtt + SSE, split into the `airsoft/` package since dash v17): `DASH_VERSION` **24**.
 - **Deployed:** 3 control points in sealed enclosures, each powered by a 5 V / 5 A supply
   with no USB access, so they're updated over WiFi (OTA) only:
   - `alpha` = Pink Hallway
@@ -68,6 +68,10 @@ Every node also has a power switch, a reset button, and USB-C or barrel-jack pow
     count freezes at time-up. Built and tested on the bench, not yet played.
     During the game the dashboard tiles show only each flag's name and owner, never
     hold time (the mode sets `show_hold_time = False`; dash v23).
+- **Score panel point list (dash v24):** in any scored mode, the score panel lists every
+  point in play down its right side, colored red, blue or green (neutral), so a phone sees
+  who holds what without scrolling to the tiles. The user asked for a tight 6 px margin
+  and padding on that panel to save width on phones.
 - **Other features that work end to end:**
   - ST7789 LCD scoreboard, plus an optional OLED.
   - A 300-LED strip per node.

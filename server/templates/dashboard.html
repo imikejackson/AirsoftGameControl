@@ -111,10 +111,10 @@
   body.sim .lcdsim { display:block; }
   /* Simulated flag OLED (SSD1306, 128x64), drawn to mirror src/oled.cpp. */
   .lcdsim.oled canvas { aspect-ratio:2/1; }
-  #results { display:none; margin:14px 18px 0; padding:16px 20px; border-radius:12px;
+  #results { display:none; margin:6px; padding:6px; border-radius:12px;
         background:#15181d; border:1px solid #3a414c; }
   #results .rtitle { font-size:13px; letter-spacing:.22em; font-weight:800; color:#ffcf5c; }
-  #results .rtable { border-collapse:collapse; margin-top:12px; }
+  #results .rtable { border-collapse:collapse; margin-top:6px; }
   #results .rtable th, #results .rtable td { padding:8px 28px 8px 0; text-align:left;
         border-bottom:1px solid #262b33; white-space:nowrap; }
   #results .rtable th { font-size:11px; color:#7d8794; letter-spacing:.1em;
@@ -129,6 +129,16 @@
   #results .rtable td.lead { text-decoration:underline; text-underline-offset:4px; }
   #results .rwin { margin-top:12px; font-size:22px; font-weight:800; letter-spacing:.04em; }
   #results .rwin .ww-red { color:#ff6b6b; } #results .rwin .ww-blue { color:#6b9bff; }
+  /* Score on the left, every point in play down the right, colored by owner,
+     so a phone sees who holds what without scrolling to the tiles. */
+  #results .rbody { display:flex; flex-wrap:wrap; gap:6px 12px; align-items:flex-start; }
+  #results .scroll { flex:0 1 auto; }
+  #results .plist { flex:1 1 120px; display:flex; flex-direction:column; gap:4px; margin-top:6px; }
+  #results .plist .pt { padding:5px 8px; border-radius:6px; font-size:15px; font-weight:700;
+        color:#fff; background:#1f8a3b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #results .plist .pt.red { background:#c0212e; } #results .plist .pt.blue { background:#1f4fd0; }
+  #results .plist .pt.off { opacity:.45; }
+  #results .plist .pt.off::after { content:" (offline)"; font-weight:400; font-size:12px; }
   /* Count modes (King of the Hill): the score IS the points held; no rate or time. */
   #results.count .rate, #results.count .nn, #results.count .tt { display:none; }
   /* Rush panel */
@@ -219,6 +229,7 @@
 </header>
 <div id="results">
   <div class="rtitle"></div>
+  <div class="rbody">
   <div class="scroll"><table class="rtable">
     <thead><tr><th>Team</th><th class="sch">Score</th><th class="rate">Rate</th><th class="nn">Points Held</th><th class="tt">Total Held Time</th></tr></thead>
     <tbody>
@@ -226,6 +237,8 @@
       <tr class="r-blue"><td class="tm">BLUE</td><td class="sc"></td><td class="rate"></td><td class="nn"></td><td class="tt"></td></tr>
     </tbody>
   </table></div>
+  <div class="plist"></div>
+  </div>
   <div class="rwin"></div>
 </div>
 <div id="rushpanel">
@@ -250,6 +263,7 @@
 </div>
 
 <script>
+const ALL_TYPES = ['controlpoint', 'flag', 'referee'];
 const IS_REF = {{ 'true' if ref else 'false' }};   // referee page (vs player view)
 const grid = document.getElementById('grid');
 const statusEl = document.getElementById('status');
@@ -293,7 +307,9 @@ function say(text){
 }
 function gameStats(){
   let redT=0, blueT=0, redN=0, blueN=0;
+  const active = game.active || ALL_TYPES;     // only the points in play
   for (const k in nodes){ const d = nodes[k].data;
+    if (!active.includes(d.type)) continue;
     redT += d.red_s||0; blueT += d.blue_s||0;
     if (d.owner==='red') redN++; else if (d.owner==='blue') blueN++; }
   return {redT, blueT, redN, blueN};
@@ -305,7 +321,9 @@ function winnerText(s){
   return {team:null, say:"it's a tie at " + s.red}; }
 function summarize(){
   const red=[], blue=[], neu=[];
-  for (const k in nodes){ const n = nodes[k]; if (n.stale) continue;
+  const active = game.active || ALL_TYPES;
+  for (const k in nodes){ const n = nodes[k];
+    if (n.stale || !active.includes(n.data.type)) continue;
     const id = nodeName(n.data.id);
     if (n.data.owner==='red') red.push(id);
     else if (n.data.owner==='blue') blue.push(id); else neu.push(id); }
@@ -422,6 +440,14 @@ function renderResults(){
     q('.r-red .nn').textContent = redN;        q('.r-blue .nn').textContent = blueN;
     q('.r-red .tt').textContent = fmt(redT);   q('.r-blue .tt').textContent = fmt(blueT);
   }
+  // Points in play, colored by owner (green = neutral); offline ones dimmed.
+  const active = game.active || ALL_TYPES;
+  const pts = Object.values(nodes).filter(n => active.includes(n.data.type))
+      .sort((a, b) => nodeName(a.data.id).localeCompare(nodeName(b.data.id)));
+  q('.plist').innerHTML = pts.map(n => {
+    const o = n.data.owner === 'red' || n.data.owner === 'blue' ? n.data.owner : '';
+    return '<div class="pt ' + o + (n.stale ? ' off' : '') + '">' + esc(nodeName(n.data.id)) + '</div>';
+  }).join('');
   const lead = sc.red > sc.blue ? ['RED','ww-red'] : sc.blue > sc.red ? ['BLUE','ww-blue'] : null;
   const hi = Math.max(sc.red, sc.blue), lo = Math.min(sc.red, sc.blue);
   const margin = isDom ? ' by ' + (hi - lo) : ', ' + unit(hi) + ' to ' + lo;
@@ -655,7 +681,6 @@ function renderConnLog(){
 if (IS_REF) fetch('/api/connlog').then(r => r.ok ? r.json() : []).then(list => {
   connEvents.push(...list); renderConnLog(); }).catch(() => {});
 
-const ALL_TYPES = ['controlpoint', 'flag', 'referee'];
 const MODE_LABELS = {{ mode_labels|safe }};   // from the server's modes list
 function render(){
   const now = Date.now();
