@@ -30,6 +30,13 @@ static bool g_standalone = false;
 // Sleep + config-combo state.
 static unsigned long g_lastActivityMs = 0;  // last button/game activity
 static bool          g_asleep         = false;
+
+// Standby: the selected game mode doesn't use this node type (flags in
+// Domination and Rush, every node in Timer). The node goes neutral, ignores its
+// buttons and runs the sleep rainbow until a mode that uses it is selected.
+// A standalone local game always plays.
+static bool g_modeUsesMe = true;   // from airsoft/game/state "active"
+static bool g_standby    = false;
 static unsigned long g_bothHeldSince  = 0;   // when both buttons became held (0 = no)
 
 // Rush role for this box, from the retained airsoft/<type>/<id>/rush topic:
@@ -61,8 +68,7 @@ static void onMqttCommand(const String &topic, const String &payload) {
   Serial.printf("[cmd] %s -> %s\n", topic.c_str(), payload.c_str());
   if (topic.endsWith("/rush")) {   // per-node Rush role (retained)
     g_rushStatus = payload;
-    gameSetLocked(g_rushStatus == "pending" || g_rushStatus == "detonated");
-    return;
+    return;   // the lock is applied in updateStandby()
   }
   if (topic == "airsoft/game/state") {
     if (g_standalone) return;  // local game owns run state in standalone mode
@@ -71,6 +77,15 @@ static void onMqttCommand(const String &topic, const String &payload) {
     long rem = doc["remaining_s"] | -1L;
     if (rem >= 0) gameSetCountdown((uint32_t)rem * 1000UL);
     gameSetRunning(doc["running"] | false);
+    // Node types the selected mode uses. Absent (older server) = all of them.
+    JsonVariant active = doc["active"];
+    if (active.is<JsonArray>()) {
+      g_modeUsesMe = false;
+      for (JsonVariant t : active.as<JsonArray>())
+        if (strcmp(t | "", NODE_TYPE_STR) == 0) g_modeUsesMe = true;
+    } else {
+      g_modeUsesMe = true;
+    }
     // Rush arm state for the active box's display (absent in Domination).
     const String atk = doc["attacker"] | "";
     g_rushAttacker = (atk == "red") ? TEAM_RED : (atk == "blue") ? TEAM_BLUE : TEAM_NONE;
@@ -324,6 +339,20 @@ static void handleConfigCombo() {
   }
 }
 
+// Enter/leave standby on the edge, and apply the button lock every loop (Rush
+// standby/detonated boxes are locked too).
+static void updateStandby() {
+  const bool standby = !g_standalone && !g_modeUsesMe;
+  if (standby != g_standby) {
+    g_standby = standby;
+    if (standby) gameReset();       // stand by neutral, timers zeroed
+    g_lastActivityMs = millis();    // rejoining: wake up right away
+    Serial.printf("[mode] %s\n", standby ? "not used in this game mode -> standby"
+                                         : "back in play");
+  }
+  gameSetLocked(g_standby || g_rushStatus == "pending" || g_rushStatus == "detonated");
+}
+
 // Blank the displays + run the rainbow chase after idle; wake on activity.
 //
 // "Awake" is driven by a REAL game being in progress, not the bare running
@@ -342,7 +371,7 @@ static void updateSleep() {
   if (gameActive || g_rushStatus != "off" ||
       buttonPressed(TEAM_RED) || buttonPressed(TEAM_BLUE))
     g_lastActivityMs = millis();
-  const bool wantSleep = (millis() - g_lastActivityMs) >= SLEEP_TIMEOUT_MS;
+  const bool wantSleep = g_standby || (millis() - g_lastActivityMs) >= SLEEP_TIMEOUT_MS;
   if (wantSleep && !g_asleep) {
     g_asleep = true;
     oledSleep();
@@ -434,6 +463,7 @@ void loop() {
   buttonsLoop();       // debounce + button edge events
   handleConfigCombo(); // both buttons held COMBO_HOLD_MS -> runtime config menus
 
+  updateStandby();     // mode doesn't use this node type -> neutral, locked, rainbow
   gameLoop();          // capture countdown, ownership transfer, cumulative timers
 
   // Reset button held -> open the local game menu (only if a reset button is

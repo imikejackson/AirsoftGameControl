@@ -84,6 +84,11 @@
         border:1px solid #3a414c; border-radius:6px; padding:3px 8px; cursor:pointer; }
   button.reset:hover { background:#2a2f37; }
   .empty { color:#7d8794; padding:40px; text-align:center; }
+  /* Points the current mode doesn't use stand by (rainbow) and are hidden. */
+  .tile.standby { display:none; }
+  #standby { color:#7d8794; font-size:13px; padding:0 18px 14px; }
+  #standby:empty { display:none; }
+  #standby.none { font-size:16px; text-align:center; padding:30px 18px; }
   /* One page, two roles: players never see game controls (and the server
      rejects their commands anyway); referees don't see player-only hints. */
   body.player .refonly { display:none !important; }
@@ -230,6 +235,7 @@
   </div>
 </div>
 <div id="grid"><div class="empty">Waiting for nodes to report…</div></div>
+<div id="standby"></div>
 <div id="connpanel" class="refonly">
   <div class="ctitle">CONNECTION LOG</div>
   <div class="chint">Drops (box went offline or silent for 30 s), reboots, and weak signal (below -75 dBm).
@@ -632,13 +638,21 @@ function renderConnLog(){
 if (IS_REF) fetch('/api/connlog').then(r => r.ok ? r.json() : []).then(list => {
   connEvents.push(...list); renderConnLog(); }).catch(() => {});
 
+const ALL_TYPES = ['controlpoint', 'flag', 'referee'];
+const MODE_LABELS = {domination:'Domination', rush:'Rush', timer:'Timer'};
 function render(){
   const now = Date.now();
+  const active = game.active || ALL_TYPES;   // node types the current mode uses
+  const standby = []; let shown = 0;
   for (const key in nodes){
     const n = nodes[key];
     n.stale = (n.data.status === 'offline') || (now - n.lastMsg > 30000);
     const el = ensureTile(key);
     el.dataset.type = n.data.type; el.dataset.id = n.data.id;
+    const inPlay = active.includes(n.data.type);
+    el.classList.toggle('standby', !inPlay);
+    if (!inPlay){ standby.push(nodeName(n.data.id)); continue; }
+    shown++;
     el.classList.toggle('offline', n.stale);
     el.querySelector('.name').textContent = nodeName(n.data.id);
     el.querySelector('.type').textContent = n.data.type||'';
@@ -655,6 +669,11 @@ function render(){
     if (simMode !== 'off'){ const cv = el.querySelector('.lcdsim canvas');
       if (n.data.type === 'flag') drawFlagScreen(cv, n); else drawBoxScreen(cv, n, simMode); }
   }
+  const sb = document.getElementById('standby');
+  sb.className = (standby.length && !shown) ? 'none' : '';
+  sb.textContent = !standby.length ? ''
+      : !shown ? 'No points are in play in ' + (MODE_LABELS[game.mode] || game.mode) + ' mode.'
+      : IS_REF ? 'Standing by (not used in this mode): ' + standby.sort().join(', ') : '';
   renderResults();
 }
 // Controls.
@@ -735,7 +754,8 @@ es.onmessage = (e) => {
         }
       }
     }
-    game = d; renderGame(); if (simMode !== 'off') render(); return;
+    const activeChanged = String(d.active) !== String(game.active);
+    game = d; renderGame(); if (simMode !== 'off' || activeChanged) render(); return;
   }
   const key = d.type + '/' + d.id;
   const prev = nodes[key];

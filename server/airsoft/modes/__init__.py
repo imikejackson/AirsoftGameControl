@@ -9,6 +9,9 @@ hub.game (always under hub.game_lock unless a hook says otherwise).
 class Mode:
     name = ""        # id used in commands and payloads ("domination", ...)
     label = ""       # shown to people
+    # Node types that play in this mode. The rest stand by (rainbow, buttons
+    # off) and are hidden on the dashboard. Sent to nodes as "active".
+    active_types = ("controlpoint",)
 
     def init(self, game):
         """Add this mode's default keys to the game dict (at startup)."""

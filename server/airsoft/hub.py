@@ -57,7 +57,8 @@ def game_payload():
     with game_lock:
         p = {"kind": "game", "running": game["running"],
              "remaining_s": int(round(game["remaining_s"])),
-             "duration_s": game["duration_s"], "mode": game["mode"]}
+             "duration_s": game["duration_s"], "mode": game["mode"],
+             "active": list(modes.current(game["mode"]).active_types)}
         for m in modes.ALL:
             p.update(m.payload(game))
         return p
@@ -68,7 +69,7 @@ def publish_game():
     from . import modes
     p = game_payload()
     node = {"running": p["running"], "remaining_s": p["remaining_s"],
-            "duration_s": p["duration_s"], "mode": p["mode"]}
+            "duration_s": p["duration_s"], "mode": p["mode"], "active": p["active"]}
     node.update(modes.current(p["mode"]).node_fields(p))
     publish("airsoft/game/state", json.dumps(node), retain=True)
     broadcast(p)

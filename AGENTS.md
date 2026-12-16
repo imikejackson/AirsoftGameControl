@@ -44,8 +44,8 @@ Every node also has a power switch, a reset button, and USB-C or barrel-jack pow
 
 ## 2. Where it stands now
 
-- **Firmware** (`src/`, PlatformIO, Arduino-ESP32): `FIRMWARE_VERSION` **47** in [src/config.h](src/config.h).
-- **Server** ([server/](server/): Flask + paho-mqtt + SSE, split into the `airsoft/` package since dash v17): `DASH_VERSION` **20**.
+- **Firmware** (`src/`, PlatformIO, Arduino-ESP32): `FIRMWARE_VERSION` **48** in [src/config.h](src/config.h).
+- **Server** ([server/](server/): Flask + paho-mqtt + SSE, split into the `airsoft/` package since dash v17): `DASH_VERSION` **21**.
 - **Deployed:** 3 control points in sealed enclosures, each powered by a 5 V / 5 A supply
   with no USB access, so they're updated over WiFi (OTA) only:
   - `alpha` = Pink Hallway
@@ -242,6 +242,20 @@ airsoft/game/command                       # Server commands to all nodes (reset
 - The new modes framework is in `airsoft/modes/`: Timer was about 10 lines, which is the
   pattern for future modes.
 
+**Which points play in each mode (dash v21, firmware v48):**
+- Each mode lists the node types it uses in `active_types` (`airsoft/modes/`). The default
+  is control points only. Domination and Rush use control points, Timer uses none, and the
+  planned flag modes will use `("flag",)`. A mode may list both types.
+- The list goes out as `"active"` in `airsoft/game/state`. A node whose type isn't listed
+  goes to **standby**: neutral with its timers zeroed, buttons ignored, displays blank and
+  the sleep rainbow on the strip. It rejoins as soon as a mode that uses it is selected.
+  New modes need no firmware change. A node in a standalone local game always plays, and a
+  missing `"active"` (older server) means every type plays.
+- The dashboard hides standby tiles. Referees get one line naming them, and when nothing
+  is in play (Timer) everyone sees "No points are in play".
+- **Keep the architecture open:** the user wants to keep adding modes for either the
+  control points or the flags, so keep mode rules on the server and the nodes generic.
+
 **Player view and referee PIN (dash v14):**
 - Anyone on the field WiFi can open `/`. It shows no controls.
 - `/ref` asks for the PIN once per browser. The login lasts until the dashboard restarts,
@@ -307,6 +321,8 @@ their firmware version over MQTT, so the simulated screen shows `v?`.
 
 **Sleep:** after 10 minutes with no game running and no button presses, the box blanks its
 displays and runs a rainbow LED chase. Any button press, or a game starting, wakes it.
+Standby (a mode that doesn't use this node type, see above) looks the same, but buttons
+don't wake it.
 
 **Serial commands:** `wifi <ssid> <pass>`, `presets`, `preset <n>`, `nodeid <id>`,
 `netstatus`, `mqtt <host> <port>`, `mqttstatus`, `reset`, `score`.
@@ -511,9 +527,10 @@ cd server && /opt/local/anaconda3/envs/airsoft/bin/python app.py   # dashboard o
 **The five flag nodes** were flashed as control points by mistake, then switched to the
 **flag build** (v47) on 2026-12-15. The flag build reports under `airsoft/flag/<id>`,
 uses the hostname `airsoft-flag-<id>`, and has `NUM_LEDS` = 150. Domination only scores
-`controlpoint` boxes, so flags never count as capture points. **Flag game logic isn't
-designed yet:** they currently run the control-point logic (timers and all) under the flag
-type. The OLED is auto-detected (confirmed working on Great Wall).
+`controlpoint` boxes, so flags never count as capture points. Flags stand by (rainbow)
+in Domination, Rush and Timer. **Flag game logic isn't designed yet:** when in play they
+run the control-point logic (timers and all) under the flag type. The planned flag modes
+are **King of the Hill (Classic)** and **King of the Hill (Random)**. The OLED is auto-detected (confirmed working on Great Wall).
 
 Node IDs can't contain spaces, because they go into hostnames and MQTT topics. A name with
 spaces gets a lowercase ID with no spaces, and the display name goes in the `NODE_LABELS`
@@ -645,7 +662,8 @@ tables: `server/airsoft/config.py` for the dashboard, and `src/config.h` for the
    - The lamps are dim on 5 V; add a 12 V lamp supply for full brightness.
 2. **Flag and referee node types** (`game_flag.cpp`, `game_referee.cpp`), layered on the
    shared base (§1, §4).
-3. **Capture-All-Flags and Classic CTF modes.**
+3. **Flag modes: King of the Hill (Classic) and King of the Hill (Random)** (named by the
+   user 2026-12-15; rules not yet discussed), then Capture-All-Flags and Classic CTF.
 4. **MQTT `set_wifi` command plus a dashboard control,** for re-pointing sealed boxes. The
    serial `wifi <ssid> <pass>` command already exists in network.cpp, but it needs a USB
    cable, which sealed boxes don't have.

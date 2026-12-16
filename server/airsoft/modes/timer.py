@@ -7,3 +7,4 @@ from . import Mode
 class Timer(Mode):
     name = "timer"
     label = "Timer"
+    active_types = ()   # every node stands by
