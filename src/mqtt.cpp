@@ -9,6 +9,7 @@
 #include "mqtt.h"
 #include "config.h"
 #include "network.h"
+#include "oled.h"
 
 #include <WiFi.h>
 #include <PubSubClient.h>
@@ -74,6 +75,8 @@ void publishStateSnapshot() {
   doc["ip"]     = wifiIpString();
   doc["rssi"]   = WiFi.RSSI();
   doc["online"] = true;
+  doc["fw"]     = FIRMWARE_VERSION;
+  doc["oled"]   = oledPresent() ? oledHeight() : 0;  // dashboard screen simulator
   String out;
   serializeJson(doc, out);
   g_client.publish(g_topicState.c_str(), out.c_str(), /*retained=*/true);
@@ -84,6 +87,8 @@ void publishHeartbeat() {
   doc["uptime_s"] = (uint32_t)(millis() / 1000);
   doc["rssi"]     = WiFi.RSSI();
   doc["ip"]       = wifiIpString();
+  doc["fw"]       = FIRMWARE_VERSION;
+  doc["oled"]     = oledPresent() ? oledHeight() : 0;
   String out;
   serializeJson(doc, out);
   g_client.publish(g_topicHeartbeat.c_str(), out.c_str());

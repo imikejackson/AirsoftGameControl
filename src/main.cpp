@@ -93,6 +93,8 @@ static void onMqttCommand(const String &topic, const String &payload) {
     g_rushFuseS = doc["fuse_s"] | 0;
     return;
   }
+  // Per-node panel size, e.g. payload "oled 32" on airsoft/flag/<id>/command.
+  if (topic != "airsoft/game/command" && handleOledCommand(payload)) return;
   if (payload.indexOf("reset") >= 0) gameReset();
   else if (payload.indexOf("start") >= 0) gameSetRunning(true);
   else if (payload.indexOf("stop") >= 0) gameSetRunning(false);
@@ -108,6 +110,7 @@ static void pollSerialCommands() {
 
   if (handleNetworkSerialCommand(line)) return;
   if (handleMqttSerialCommand(line)) return;
+  if (handleOledCommand(line)) return;
   if (line == "reset") {
     gameReset();
     return;
@@ -120,7 +123,7 @@ static void pollSerialCommands() {
   }
   Serial.println("[cfg] commands: wifi <ssid> <pass> | presets | preset <n> "
                  "| nodeid <id> | netstatus | mqtt <host> <port> | mqttstatus "
-                 "| reset | score");
+                 "| oled 32|64 | reset | score");
 }
 
 // Boot-time WiFi network picker on the LCD. Shows the preset networks; the Red
@@ -145,6 +148,16 @@ static int runWifiPicker(bool live) {
 
   int sel = networkLastPresetIndex();
   if (sel >= n) sel = 0;
+
+  // OLED rows: with two presets each one is picked by its own button.
+  static String oledStore[8];
+  const char *oledLabels[8];
+  for (int i = 0; i < n; i++) {
+    oledStore[i] = (n == 2) ? String(i == 0 ? "RED: " : "BLUE: ") + labels[i]
+                            : String(labels[i]);
+    oledLabels[i] = oledStore[i].c_str();
+  }
+  const char *hint = (n == 2) ? "Red/Blue = pick" : "Red=next Blue=OK";
 
   // Prime edge detection so a button already held at power-on doesn't register.
   buttonsLoop();
@@ -180,6 +193,7 @@ static int runWifiPicker(bool live) {
       secs = (int)((WIFI_PICKER_TIMEOUT_MS - el + 999) / 1000);
     }
     lcdShowWifiPicker(labels, ssids, n, sel, secs);
+    oledShowMenu("SELECT WiFi", hint, oledLabels, n, sel, secs);
     delay(15);
   }
   Serial.printf("[wifi] picker result: %d\n", chosen);
@@ -242,9 +256,11 @@ static void runLocalGameMenu() {
     const int secs =
         (int)((LOCAL_MENU_TIMEOUT_MS - (millis() - start) + 999) / 1000);
     lcdShowGameMenu("START GAME", labels, n, sel, secs);
+    oledShowMenu("START GAME", "Red=next Blue=OK", labels, n, sel, secs);
     delay(15);
   }
   lcdForceRepaint();  // repaint the game screen over the menu on the next loop
+  oledForceRepaint();
 }
 
 // Boot mode picker (second menu, after the WiFi picker). Row 0 = Connected
@@ -292,6 +308,7 @@ static int runModePicker(bool live) {
       secs = (int)((MODE_PICKER_TIMEOUT_MS - el + 999) / 1000);
     }
     lcdShowGameMenu("SELECT MODE", labels, n, sel, secs);
+    oledShowMenu("SELECT MODE", "Red=next Blue=OK", labels, n, sel, secs);
     delay(15);
   }
   Serial.printf("[mode] result: %d (%s)\n", chosen,
@@ -315,6 +332,7 @@ static void runRuntimeConfig() {
     gameStartLocal(kLocalGames[mode - 1].durationMs);
   }
   lcdForceRepaint();
+  oledForceRepaint();
 }
 
 // Both team buttons held COMBO_HOLD_MS opens the runtime config. Re-arms only
@@ -397,6 +415,7 @@ void setup() {
   // keep working regardless of peripherals).
   buttonsSetup();
   lcdSetup();     // ST7789 control-point display (team color + big timers)
+  oledSetup();    // SSD1306 (flags' only screen): the boot menus draw here too
 
   // Menu 1 — WiFi network (Red/Blue); keep the last-used one on timeout.
   {
@@ -424,7 +443,6 @@ void setup() {
   statusLedSetup();
   gameSetup();     // after buttonsSetup: the game reads debounced button state
 
-  oledSetup();     // live display; the game still runs headless if absent
   ledsSetup();     // WS2812B ownership strip on GPIO 5 (external-powered)
 
   // Standalone: start the chosen local game now that the game module is up.
@@ -508,9 +526,6 @@ void loop() {
 
     // Live game displays on the OLED (I2C) and the ST7789 LCD (SPI). Each
     // throttles itself and no-ops if not connected.
-    oledShowGame(nodeLabel(), gameOwner(), gameCumulativeMs(TEAM_RED),
-                 gameCumulativeMs(TEAM_BLUE), gameCaptureInProgress(),
-                 gameCapturingTeam(), gameCaptureElapsedMs());
     const int32_t remainingS =
         gameHasClock() ? (int32_t)(gameRemainingMs() / 1000) : -1;
     lcdShowGame(nodeLabel(), gameOwner(), gameCumulativeMs(TEAM_RED),
@@ -518,6 +533,13 @@ void loop() {
                 gameCapturingTeam(), gameCaptureElapsedMs(), wifiConnected(),
                 wifiIpString(), gameRunning(), remainingS, wifiRssi());
   }
+
+  // OLED status screen (flags' only display): name, version, owner, WiFi
+  // signal, server link and the game clock. Throttles itself; no-op if absent.
+  if (!g_asleep)
+    oledShowStatus(nodeLabel(), gameOwner(), wifiConnected(), wifiRssi(),
+                   mqttConnected(), gameRunning(),
+                   gameHasClock() ? (int32_t)(gameRemainingMs() / 1000) : -1);
 
   // Lightweight heartbeat to Serial so we can confirm the loop is alive and
   // watch connection state without blocking. Non-blocking millis() timer.

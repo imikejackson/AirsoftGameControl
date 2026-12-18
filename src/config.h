@@ -14,7 +14,7 @@
 // Simple monotonic integer. Increment by 1 on EVERY firmware change. Shown on
 // the e-paper so you can confirm which build a node is running — especially
 // useful for spotting whether an OTA push actually took.
-#define FIRMWARE_VERSION 48
+#define FIRMWARE_VERSION 49
 
 // ---------------------------------------------------------------------------
 // Node type selection
@@ -174,17 +174,15 @@
 // ---------------------------------------------------------------------------
 // OLED display (the live information display)
 // ---------------------------------------------------------------------------
-// SSD1306 128x64 I2C (e.g. UCTRONICS 0.96"). Fast (~30ms) refresh, so it shows
-// LIVE-ticking timers. The cheap "yellow/blue" panels are monochrome with a
-// FIXED top ~16px yellow / bottom blue split (not controllable) — team color
-// comes from the LEDs (and later the ST7789 LCD). Probed on the I2C bus at
-// boot; if absent the game still runs headless. SCL lands on GPIO 22, the old
-// (now-dropped) TM1637 blue-CLK reservation.
+// SSD1306 I2C: 128x64 (0.96" two-color, rows 0-15 yellow) or 128x32 (0.91"
+// white). The height is a saved NVS setting ("oled 32" / "oled 64", default
+// 64) because the two answer identically on the bus. It is the flags' only
+// screen: boot menus + a status screen (name, version, owner, WiFi, server).
+// Probed on the I2C bus at boot; if absent the game still runs headless.
 #define PIN_OLED_SDA    21
 #define PIN_OLED_SCL    22
 #define OLED_I2C_ADDR   0x3C
 #define OLED_WIDTH      128
-#define OLED_HEIGHT     64
 #define OLED_REFRESH_MS 200UL  // ~5 Hz live update; cheap, non-blocking
 
 // ---------------------------------------------------------------------------

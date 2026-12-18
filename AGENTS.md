@@ -44,8 +44,8 @@ Every node also has a power switch, a reset button, and USB-C or barrel-jack pow
 
 ## 2. Where it stands now
 
-- **Firmware** (`src/`, PlatformIO, Arduino-ESP32): `FIRMWARE_VERSION` **48** in [src/config.h](src/config.h).
-- **Server** ([server/](server/): Flask + paho-mqtt + SSE, split into the `airsoft/` package since dash v17): `DASH_VERSION` **24**.
+- **Firmware** (`src/`, PlatformIO, Arduino-ESP32): `FIRMWARE_VERSION` **49** in [src/config.h](src/config.h).
+- **Server** ([server/](server/): Flask + paho-mqtt + SSE, split into the `airsoft/` package since dash v17): `DASH_VERSION` **25**.
 - **Deployed:** 3 control points in sealed enclosures, each powered by a 5 V / 5 A supply
   with no USB access, so they're updated over WiFi (OTA) only:
   - `alpha` = Pink Hallway
@@ -328,12 +328,31 @@ Where to see it:
 `?sim=time` / `?sim=score` link) draws an approximate copy of each box's 320×240 LCD on its
 tile. It mirrors `lcdShowGame()` in [src/lcd.cpp](src/lcd.cpp). Use it to try out screen
 designs in the browser before porting them to firmware. If you change the LCD layout, keep
-`drawBoxScreen()` in `server/templates/dashboard.html` in step with it. Boxes don't report
-their firmware version over MQTT, so the simulated screen shows `v?`.
-- **Flag OLED (dash v20):** with the same control on, flag tiles show their 128×64 SSD1306
-  screen instead, drawn by `drawFlagScreen()` pixel for pixel with the Adafruit GFX 5×7 font
-  (yellow rows 0–15, blue below). It mirrors `oledShowGame()` in [src/oled.cpp](src/oled.cpp);
-  keep the two in step.
+`drawBoxScreen()` in `server/templates/dashboard.html` in step with it. Since firmware v49
+nodes report `fw` (firmware version) and `oled` (panel height, 0 = none) in their state and
+heartbeat, so the simulated screens show the real version; older firmware shows `v?`.
+- **Flag OLED (dash v20, redone in dash v25):** with the same control on, flag tiles show
+  their SSD1306 screen instead, drawn by `drawFlagScreen()` pixel for pixel with the Adafruit
+  GFX 5×7 font, at the size the flag reports (128×64 two-color, or 128×32 white). It
+  mirrors `oledShowStatus()` in [src/oled.cpp](src/oled.cpp); keep the two in step.
+
+**Flag OLED screen (firmware v49):** one screen per flag, either size:
+- **128×64** (0.96", yellow rows 0–15, blue below; the default): point name and version,
+  WiFi signal and server link (`SRV OK` / `NO SRV`) in the yellow band; the owner in big
+  letters; the game clock along the bottom.
+- **128×32** (0.91" white, Hosyond): name and version, the owner, then WiFi signal and
+  server link. No clock (no room).
+- No per-team hold times: the user doesn't want them on the flags.
+- The two sizes answer identically on I2C, so the size is a saved NVS setting: serial
+  `oled 32` / `oled 64` (plain `oled` reports it), or the same text published to the node's
+  own command topic, e.g. `mosquitto_pub -t airsoft/flag/delta/command -m "oled 32"`. It
+  applies at once, no reboot.
+- **The boot WiFi and mode menus, the both-buttons config menu and the local game menu
+  draw on the OLED too** (they were LCD-only, so flags had no visible menus). Rows are
+  inverted when selected; the 128×32 panel shows 3 rows and alternates its header between
+  the title and the button hint.
+- Two panels at the same address (0x3C) on one node both get the same picture; only one
+  can be shown correctly.
 
 **Sleep:** after 10 minutes with no game running and no button presses, the box blanks its
 displays and runs a rainbow LED chase. Any button press, or a game starting, wakes it.
@@ -341,7 +360,7 @@ Standby (a mode that doesn't use this node type, see above) looks the same, but 
 don't wake it.
 
 **Serial commands:** `wifi <ssid> <pass>`, `presets`, `preset <n>`, `nodeid <id>`,
-`netstatus`, `mqtt <host> <port>`, `mqttstatus`, `reset`, `score`.
+`netstatus`, `mqtt <host> <port>`, `mqttstatus`, `oled [32|64]`, `reset`, `score`.
 
 **LED behavior (since v25):**
 

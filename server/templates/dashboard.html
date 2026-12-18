@@ -109,8 +109,9 @@
         border:6px solid #050608; border-radius:6px; background:#000; image-rendering:pixelated; }
   .lcdsim .cap2 { font-size:11px; color:#7d8794; padding:4px 0 2px; }
   body.sim .lcdsim { display:block; }
-  /* Simulated flag OLED (SSD1306, 128x64), drawn to mirror src/oled.cpp. */
+  /* Simulated flag OLED (SSD1306, 128x64 or 128x32), drawn to mirror src/oled.cpp. */
   .lcdsim.oled canvas { aspect-ratio:2/1; }
+  .lcdsim.oled.h32 canvas { aspect-ratio:4/1; }
   #results { display:none; margin:6px; padding:6px; border-radius:12px;
         background:#15181d; border:1px solid #3a414c; }
   #results .rtitle { font-size:13px; letter-spacing:.22em; font-weight:800; color:#ffcf5c; }
@@ -582,16 +583,17 @@ function drawBoxScreen(cv, n, variant){
                              : (over ? '** TIME! **' : '** PAUSED **');
   ctx.font = '10px monospace'; ctx.textAlign = 'left';
   ctx.fillStyle = game.running ? TFT.grey : (over ? TFT.red : TFT.yellow);
-  ctx.fillText('v?  ' + line2, 6, SY + 22);
+  ctx.fillText('v' + (d.fw != null ? d.fw : '?') + '  ' + line2, 6, SY + 22);
   ctx.textAlign = 'right'; ctx.fillStyle = TFT.ltgrey;
   ctx.fillText('WiFi: ' + (n.stale || d.rssi == null ? '--' : d.rssi), W - 6, SY + 22);
   cv.nextElementSibling.textContent = 'Simulated ' + (variant === 'score' ? 'score' : 'held-time')
       + ' screen (approximate fonts)';
 }
 // --- Flag OLED simulator ----------------------------------------------------
-// Mirrors oledShowGame() in src/oled.cpp pixel for pixel: SSD1306 128x64 with
-// the Adafruit GFX 5x7 font (6px per character; size 2 draws each dot 2x2).
-// Two-color panel: rows 0-15 yellow, rows 16-63 blue.
+// Mirrors oledShowStatus() in src/oled.cpp pixel for pixel, with the Adafruit
+// GFX 5x7 font (6 px per character; size N draws each dot NxN). The flag reports
+// its panel in its heartbeat ("oled": 64 or 32): 128x64 is two-color (rows 0-15
+// yellow, the rest blue), 128x32 is white. Version comes from "fw".
 const GFX_FONT =   // glcdfont.c, ASCII 32-126, 5 column bytes per glyph (bit 0 = top)
   '000000000000005f00000007000700147f147f14242a7f2a12231308646236495620500008070300001c2241000041221c00' +
   '2a1c7f1c2a08083e080800807030000808080808000060600020100804023e5149453e00427f400072494949462141494d33' +
@@ -603,7 +605,8 @@ const GFX_FONT =   // glcdfont.c, ASCII 32-126, 5 column bytes per glyph (bit 0 
   '00087e090218a4a49c787f0804047800447d40002040403d007f1028440000417f40007c047804787c080404783844444438' +
   'fc1824241818242418fc7c08040408485454542404043f44243c4040207c1c2040201c3c4030403c44281028444c9090907c' +
   '4464544c440008364100000077000000413608000201020402';
-const OLED = { yellow:'#ffd21f', blue:'#3fb7ff', black:'#000' };
+const OLED = { yellow:'#ffd21f', blue:'#3fb7ff', white:'#f4f4f4', black:'#000' };
+let oledMono = false;   // true while drawing a 128x32 white panel
 function gfxText(ctx, x, y, text, size){
   for (const ch of text){
     let c = ch.charCodeAt(0); if (c < 32 || c > 126) c = 63;
@@ -611,26 +614,48 @@ function gfxText(ctx, x, y, text, size){
       const bits = parseInt(GFX_FONT.substr(((c - 32) * 5 + col) * 2, 2), 16);
       for (let row = 0; row < 8; row++) if (bits >> row & 1){
         const py = y + row * size;
-        ctx.fillStyle = py < 16 ? OLED.yellow : OLED.blue;
+        ctx.fillStyle = oledMono ? OLED.white : (py < 16 ? OLED.yellow : OLED.blue);
         ctx.fillRect(x + col * size, py, size, size);
       }
     }
     x += 6 * size;
   }
 }
-function mss(sec){ sec = Math.max(0, Math.floor(sec));   // fmtTime() in oled.cpp
+const gfxW = (s, size) => s.length ? s.length * 6 * size - size : 0;
+const gfxRight = (ctx, y, s) => gfxText(ctx, 128 - gfxW(s, 1), y, s, 1);
+const gfxCenter = (ctx, y, s, size) => gfxText(ctx, Math.max(0, Math.floor((128 - gfxW(s, size)) / 2)), y, s, size);
+function mss(sec){ sec = Math.max(0, Math.floor(sec));   // fmtClock() in oled.cpp
   return Math.floor(sec/60) + ':' + String(sec%60).padStart(2,'0'); }
 function drawFlagScreen(cv, n){
-  if (cv.width !== 128){ cv.width = 128; cv.height = 64; cv.parentElement.classList.add('oled'); }
-  const ctx = cv.getContext('2d'), d = n.data;
+  const d = n.data, H = d.oled === 32 ? 32 : 64;
+  if (cv.width !== 128 || cv.height !== H){ cv.width = 128; cv.height = H;
+    cv.parentElement.classList.add('oled'); cv.parentElement.classList.toggle('h32', H === 32); }
+  const ctx = cv.getContext('2d');
+  oledMono = H === 32;
   const owner = n.stale ? 'none' : d.owner;
-  ctx.fillStyle = OLED.black; ctx.fillRect(0, 0, 128, 64);
-  gfxText(ctx, 0, 0, nodeName(d.id).toUpperCase(), 1);
-  gfxText(ctx, 128 - 2 * 6, 0, 'v?', 1);
-  gfxText(ctx, 0, 8, 'OWNER: ' + ({red:'RED', blue:'BLUE'}[owner] || 'NEUTRAL'), 1);
-  gfxText(ctx, 0, 24, 'R ' + mss(liveSecs(n, 'red')), 2);
-  gfxText(ctx, 0, 46, 'B ' + mss(liveSecs(n, 'blue')), 2);
-  cv.nextElementSibling.textContent = 'Simulated flag OLED (current firmware screen)';
+  const ownerTxt = {red:'RED', blue:'BLUE'}[owner] || 'NEUTRAL';
+  const up = !n.stale, srv = up ? 'SRV OK' : 'NO SRV';
+  ctx.fillStyle = OLED.black; ctx.fillRect(0, 0, 128, H);
+  const ver = 'v' + (d.fw != null ? d.fw : '?');
+  const maxChars = Math.floor((128 - gfxW(ver, 1) - 6) / 6);
+  gfxText(ctx, 0, 0, nodeName(d.id).toUpperCase().slice(0, maxChars), 1);
+  gfxRight(ctx, 0, ver);
+  if (H === 64){
+    gfxText(ctx, 0, 8, up && d.rssi != null ? 'WiFi ' + d.rssi + ' dBm' : 'WiFi --', 1);
+    gfxRight(ctx, 8, srv);
+    gfxCenter(ctx, 26, ownerTxt, 3);
+    const rem = game.remaining_s;
+    const clock = game.running ? (rem != null ? 'TIME ' + mss(rem) : 'GAME ON')
+        : rem === 0 ? 'GAME OVER' : rem > 0 ? 'STOPPED ' + mss(rem) : 'NO GAME';
+    gfxCenter(ctx, 56, clock, 1);
+  } else {
+    gfxCenter(ctx, 9, ownerTxt, 2);
+    gfxText(ctx, 0, 24, up && d.rssi != null ? 'WiFi ' + d.rssi : 'WiFi --', 1);
+    gfxRight(ctx, 24, srv);
+  }
+  oledMono = false;
+  cv.nextElementSibling.textContent = 'Simulated flag OLED, 128x' + H
+      + (d.oled == null ? ' (flag firmware too old to report its panel)' : '');
 }
 const simSel = document.getElementById('simSel');
 simSel.value = simMode; document.body.classList.toggle('sim', simMode !== 'off');

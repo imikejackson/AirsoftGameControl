@@ -70,7 +70,7 @@ def on_message(client, userdata, msg):
                     n["rssi"] = d["rssi"]
                     connmon.log(n, "signal ok", f"signal {d['rssi']} dBm")
             prev = (n.get("owner"), n.get("red_s"), n.get("blue_s"))
-            for f in ("owner", "red_s", "blue_s", "ip", "rssi"):
+            for f in ("owner", "red_s", "blue_s", "ip", "rssi", "fw", "oled"):
                 if f in d:
                     n[f] = d[f]
             # Worst WiFi signal seen since the round started (reset on Start),

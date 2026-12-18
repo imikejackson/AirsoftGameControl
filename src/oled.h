@@ -1,27 +1,55 @@
 #pragma once
 //
-// oled.h — Optional SSD1306 128x64 I2C OLED for the LIVE game display.
+// oled.h — Optional SSD1306 I2C OLED: the flag's only screen (and an optional
+// extra on a control point).
 //
-// Unlike the e-paper (~4s blocking refresh), the OLED updates in ~30ms, so it
-// shows live-ticking cumulative timers and a real-time capture progress bar.
-// Auto-detected at boot: if found it becomes the live display; if not, the
-// caller falls back to the e-paper. The "yellow/blue" panels are monochrome
-// with a fixed color split, so team color lives on the LEDs, not here.
+// Two panel sizes are supported, chosen by a saved setting because both answer
+// identically on the bus and can't be told apart:
+//   * 128x64 (0.96" two-color: rows 0-15 yellow, the rest blue) — the default
+//   * 128x32 (0.91" white)
+// Set it with the serial command `oled 32` / `oled 64` (or the same text sent to
+// the node's MQTT command topic); it's stored in NVS and applied at once.
+//
+// The live screen is a status screen — point name, firmware version, owner,
+// WiFi signal and server link — not per-team timers. The boot WiFi/mode menus
+// are drawn here too, so a node with no LCD can still be configured.
 //
 #include "types.h"
 
 // Initialize I2C and probe for the panel. Returns true if an SSD1306 answered.
+// Call early in setup(): the boot menus draw on it.
 bool oledSetup();
 
-// Was a panel detected? (Caller uses this to pick OLED vs e-paper.)
+// Was a panel detected?
 bool oledPresent();
 
-// Render the live game screen. Cheap to call every loop — it no-ops if no
-// panel is present and otherwise throttles itself to OLED_REFRESH_MS. Times are
-// passed in milliseconds so it can tick live and draw the capture bar.
-void oledShowGame(const String &nodeName, Team owner, uint32_t redMs,
-                  uint32_t blueMs, bool capturing, Team capturingTeam,
-                  uint32_t captureElapsedMs);
+// Panel height in use (32 or 64), from NVS.
+int oledHeight();
+
+// Save a new panel height (32 or 64) and re-initialize the panel with it.
+// Returns false for any other value.
+bool oledSetHeight(int h);
+
+// Handle the `oled` serial/MQTT command ("oled", "oled 32", "oled 64").
+// Returns true if the line was an oled command.
+bool handleOledCommand(const String &line);
+
+// Live status screen. Cheap to call every loop: no-ops without a panel and
+// throttles itself to OLED_REFRESH_MS. `rssi` is only shown when `wifiUp`.
+// `remainingS` < 0 means no game clock (shown on the 128x64 panel only).
+void oledShowStatus(const String &nodeName, Team owner, bool wifiUp, int rssi,
+                    bool serverUp, bool running, int32_t remainingS);
+
+// Boot / config menu: `title`, a one-line `hint` (e.g. "Red=next Blue=OK"),
+// the rows in `labels` with `sel` highlighted (inverted), and an auto-select
+// countdown in the corner when `secondsLeft` >= 0. Only redraws when something
+// changed, so it's cheap to call in a menu loop.
+void oledShowMenu(const char *title, const char *hint,
+                  const char *const labels[], int count, int sel,
+                  int secondsLeft);
+
+// Force the next oledShowStatus()/oledShowMenu() to redraw (after a menu).
+void oledForceRepaint();
 
 // Sleep/wake the panel (real display-off command — saves the panel from burn-in
 // and cuts power). No-ops if no panel is present.
