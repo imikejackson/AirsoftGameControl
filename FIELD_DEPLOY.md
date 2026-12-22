@@ -7,7 +7,7 @@ deploy procedure.
 
 _Current state: firmware **v43**, dashboard **v11**, all pushed to
 `github.com/imikejackson/AirsoftGameControl`. Nodes: 3 control points —
-alpha (Pink Hallway), bravo (Kill House), charlie (Dark Room)._
+alpha (Pink Hallway), bravo (Compound 2, was Kill House), charlie (Great Wall, was Dark Room)._
 
 ---
 

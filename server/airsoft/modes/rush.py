@@ -15,8 +15,8 @@ from .. import hub
 from . import Mode
 
 RUSH_ORDER = [("controlpoint", "alpha"),    # bomb #1 = Pink Hallway
-              ("controlpoint", "bravo"),    # bomb #2 = Kill House
-              ("controlpoint", "charlie")]  # bomb #3 = Dark Room
+              ("controlpoint", "bravo"),    # bomb #2 = Compound 2
+              ("controlpoint", "charlie")]  # bomb #3 = Great Wall
 RUSH_FUSES = [60, 120, 180]   # bomb #1/#2/#3 fuse seconds (1/2/3 min)
 RUSH_DEFUSE_MAX = 5           # cap on the sudden-death defuse hold (s)
 

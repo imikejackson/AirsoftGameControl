@@ -15,10 +15,10 @@ reminder_eye_pro,Keep your eye protection on at all times.,Repeating reminder,sp
 reminder_friendly_fire,"Hits count from any direction, including friendly fire.",Repeating reminder,speaker
 cap_alpha_red,Pink Hallway taken by Red.,Red captures alpha (Pink Hallway),browser
 cap_alpha_blue,Pink Hallway taken by Blue.,Blue captures alpha (Pink Hallway),browser
-cap_bravo_red,Kill House taken by Red.,Red captures bravo (Kill House),browser
-cap_bravo_blue,Kill House taken by Blue.,Blue captures bravo (Kill House),browser
-cap_charlie_red,Dark Room taken by Red.,Red captures charlie (Dark Room),browser
-cap_charlie_blue,Dark Room taken by Blue.,Blue captures charlie (Dark Room),browser
+cap_bravo_red,Compound 2 taken by Red.,Red captures bravo (Compound 2),browser
+cap_bravo_blue,Compound 2 taken by Blue.,Blue captures bravo (Compound 2),browser
+cap_charlie_red,Great Wall taken by Red.,Red captures charlie (Great Wall),browser
+cap_charlie_blue,Great Wall taken by Blue.,Blue captures charlie (Great Wall),browser
 lead_red,Red takes the lead.,Domination: Red moves ahead on score,planned
 lead_blue,Blue takes the lead.,Domination: Blue moves ahead on score,planned
 catchup_red,Red is catching up.,Domination: the catch-up boost switches on for Red,planned
@@ -28,8 +28,8 @@ all_blue,Blue holds every point.,Blue owns every online box,planned
 rush_start_red,Rush. Red is attacking.,A Rush round starts with Red attacking,planned
 rush_start_blue,Rush. Blue is attacking.,A Rush round starts with Blue attacking,planned
 bomb1_detonated,Bomb one detonated.,Rush: bomb 1 (Pink Hallway) goes off,planned
-bomb2_detonated,Bomb two detonated.,Rush: bomb 2 (Kill House) goes off,planned
-bomb3_detonated,Bomb three detonated.,Rush: bomb 3 (Dark Room) goes off,planned
+bomb2_detonated,Bomb two detonated.,Rush: bomb 2 (Compound 2) goes off,planned
+bomb3_detonated,Bomb three detonated.,Rush: bomb 3 (Great Wall) goes off,planned
 sudden_death,Sudden death. Bomb three is live.,Rush: time runs out with bomb 3 still armable,planned
 rush_win_attackers_red,Red attackers win.,Rush ends: Red attacked and detonated all three,planned
 rush_win_attackers_blue,Blue attackers win.,Rush ends: Blue attacked and detonated all three,planned

@@ -44,13 +44,16 @@ Every node also has a power switch, a reset button, and USB-C or barrel-jack pow
 
 ## 2. Where it stands now
 
-- **Firmware** (`src/`, PlatformIO, Arduino-ESP32): `FIRMWARE_VERSION` **51** in [src/config.h](src/config.h).
-- **Server** ([server/](server/): Flask + paho-mqtt + SSE, split into the `airsoft/` package since dash v17): `DASH_VERSION` **26**.
+- **Firmware** (`src/`, PlatformIO, Arduino-ESP32): `FIRMWARE_VERSION` **52** in [src/config.h](src/config.h).
+- **Server** ([server/](server/): Flask + paho-mqtt + SSE, split into the `airsoft/` package since dash v17): `DASH_VERSION` **27**.
 - **Deployed:** 3 control points in sealed enclosures, each powered by a 5 V / 5 A supply
   with no USB access, so they're updated over WiFi (OTA) only:
   - `alpha` = Pink Hallway
-  - `bravo` = Kill House
-  - `charlie` = Dark Room
+  - `bravo` = Compound 2 (was Kill House until 2026-12-22)
+  - `charlie` = Great Wall (was Dark Room until 2026-12-22)
+  - The user renamed bravo and charlie at the field on 2026-12-22. Two flags have the same
+    display names (`compound2`, `greatwall`); the node IDs and topics differ, and no mode
+    uses both types yet, so only one of each name is in play at a time.
   - Hostnames are `airsoft-controlpoint-<id>.local`.
   - All three run the real Field WiFi credentials (user confirmed on 2026-10-17).
 - **Game modes that work:**
@@ -291,7 +294,7 @@ airsoft/game/command                       # Server commands to all nodes (reset
   accepted as good enough for a game.
 
 **Connection monitoring (dash v16):** the server tracks whether each box stays connected.
-Added because the user suspects Dark Room (charlie) drops off. It records:
+Added because the user suspects charlie (then called Dark Room) drops off. It records:
 - **offline:** the broker delivered the box's last-will message.
 - **silent:** no message from the box for 30 s (`CONN_SILENT_S`); heartbeats come every
   12 s.
@@ -598,7 +601,7 @@ tables: `server/airsoft/config.py` for the dashboard, and `src/config.h` for the
   - v44, built on the Linux laptop, pulled FastLED **3.10.8** (released 2026-10-18).
   - With 3.10.8, the strips showed a frozen **full white fading to yellow**: the strip
     misread the data timing, so every bit read as 1.
-  - That load is far beyond the 5 V / 5 A supply. It made Dark Room (charlie) brown out
+  - That load is far beyond the 5 V / 5 A supply. It made charlie (then Dark Room) brown out
     and reboot about every minute.
   - **3.10.5 doesn't fit**: the program is 1.35 MB against a 1.31 MB limit. The app
     partition can only be enlarged over USB.

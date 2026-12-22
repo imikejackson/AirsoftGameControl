@@ -14,7 +14,7 @@
 // Simple monotonic integer. Increment by 1 on EVERY firmware change. Shown on
 // the e-paper so you can confirm which build a node is running — especially
 // useful for spotting whether an OTA push actually took.
-#define FIRMWARE_VERSION 51
+#define FIRMWARE_VERSION 52
 
 // ---------------------------------------------------------------------------
 // Node type selection
@@ -58,8 +58,8 @@
 // pure display label. A node_id not listed here just shows its id.
 #define NODE_LABELS { \
   {"alpha",   "Pink Hallway"}, \
-  {"bravo",   "Kill House"},   \
-  {"charlie", "Dark Room"},    \
+  {"bravo",   "Compound 2"},   \
+  {"charlie", "Great Wall"},   \
   {"armory",    "Armory"},     \
   {"delta",     "Delta"},      \
   {"compound2", "Compound 2"}, \
