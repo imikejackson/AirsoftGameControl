@@ -56,6 +56,8 @@ Every node also has a power switch, a reset button, and USB-C or barrel-jack pow
     uses both types yet, so only one of each name is in play at a time.
   - Hostnames are `airsoft-controlpoint-<id>.local`.
   - All three run the real Field WiFi credentials (user confirmed on 2026-10-17).
+  - alpha and charlie run firmware v52 (OTA at the field, 2026-12-22); bravo was offline then
+    and still runs older firmware.
 - **Game modes that work:**
   - **Domination (score-based King of the Hill, since dash v12):** each held box earns its
     team points, with a "rubber band" catch-up so a team that falls far behind can come
@@ -727,7 +729,10 @@ tables: `server/airsoft/config.py` for the dashboard, and `src/config.h` for the
 6. **Make the field-speaker audio work on the field server.** The software (dash v18) is
    built and tested on the dev laptop. The user confirmed the server has a headphone port.
    On the server:
-   1. Deploy v18 and the clips.
+   1. ~~Deploy v18 and the clips.~~ Done 2026-12-22: the field server runs dash v27 (the old
+      single-file v16 is kept as `~/airsoft-dashboard/app.py.v16.bak`). Its log says
+      `ALSA library unavailable: libasound not found`, so `sudo apt install alsa-utils`
+      (which brings libasound) is needed before the speaker can play anything.
    2. Open `/ref/timer` and press Test.
    3. If the output says "no sound output", or Test fails with a permission error, the
       `airsoft` user probably needs to be in the `audio` group: run
