@@ -37,6 +37,11 @@ void mqttLoop();
 bool   mqttConnected();
 String mqttStatusString();
 
+// Why the chip last restarted, as a short word ("power", "brownout", "crash",
+// "watchdog", "software", ...). Sent as "rst" in the heartbeat and state so the
+// server's connection log can say why a box rebooted.
+const char *resetReasonStr();
+
 // Publish the node's state as a retained JSON payload on <base>/state. The
 // game layer calls this whenever authoritative state changes.
 void mqttPublishState(const String &jsonPayload);

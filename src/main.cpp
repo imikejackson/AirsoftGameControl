@@ -409,6 +409,7 @@ void setup() {
   Serial.println();
   Serial.println("=== Airsoft Control Point System ===");
   Serial.printf("node type: %s\n", NODE_TYPE_STR);
+  Serial.printf("reset reason: %s\n", resetReasonStr());
 
   // Buttons + LCD first so the boot WiFi picker can use them. The picker has a
   // bounded timeout, so it can't keep a node offline (CLAUDE.md: WiFi/game must

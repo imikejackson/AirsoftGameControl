@@ -15,6 +15,7 @@
 #include <PubSubClient.h>
 #include <ArduinoJson.h>
 #include <Preferences.h>
+#include <esp_system.h>
 
 namespace {
 
@@ -77,6 +78,7 @@ void publishStateSnapshot() {
   doc["online"] = true;
   doc["fw"]     = FIRMWARE_VERSION;
   doc["oled"]   = oledPresent() ? oledHeight() : 0;  // dashboard screen simulator
+  doc["rst"]    = resetReasonStr();
   String out;
   serializeJson(doc, out);
   g_client.publish(g_topicState.c_str(), out.c_str(), /*retained=*/true);
@@ -89,6 +91,7 @@ void publishHeartbeat() {
   doc["ip"]       = wifiIpString();
   doc["fw"]       = FIRMWARE_VERSION;
   doc["oled"]     = oledPresent() ? oledHeight() : 0;
+  doc["rst"]      = resetReasonStr();
   String out;
   serializeJson(doc, out);
   g_client.publish(g_topicHeartbeat.c_str(), out.c_str());
@@ -166,6 +169,22 @@ void mqttLoop() {
 }
 
 bool mqttConnected() { return g_client.connected(); }
+
+const char *resetReasonStr() {
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON:   return "power";     // power switched on / plugged in
+    case ESP_RST_EXT:       return "reset pin"; // EN/reset button
+    case ESP_RST_SW:        return "software";  // ESP.restart(), e.g. after OTA
+    case ESP_RST_PANIC:     return "crash";     // exception / abort
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT:       return "watchdog";
+    case ESP_RST_BROWNOUT:  return "brownout";  // supply sagged (LED strip, weak PSU)
+    case ESP_RST_DEEPSLEEP: return "deep sleep";
+    case ESP_RST_SDIO:      return "sdio";
+    default:                return "unknown";
+  }
+}
 
 String mqttStatusString() {
   if (g_client.connected()) {

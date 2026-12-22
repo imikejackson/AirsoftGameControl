@@ -44,8 +44,8 @@ Every node also has a power switch, a reset button, and USB-C or barrel-jack pow
 
 ## 2. Where it stands now
 
-- **Firmware** (`src/`, PlatformIO, Arduino-ESP32): `FIRMWARE_VERSION` **50** in [src/config.h](src/config.h).
-- **Server** ([server/](server/): Flask + paho-mqtt + SSE, split into the `airsoft/` package since dash v17): `DASH_VERSION` **25**.
+- **Firmware** (`src/`, PlatformIO, Arduino-ESP32): `FIRMWARE_VERSION` **51** in [src/config.h](src/config.h).
+- **Server** ([server/](server/): Flask + paho-mqtt + SSE, split into the `airsoft/` package since dash v17): `DASH_VERSION` **26**.
 - **Deployed:** 3 control points in sealed enclosures, each powered by a 5 V / 5 A supply
   with no USB access, so they're updated over WiFi (OTA) only:
   - `alpha` = Pink Hallway
@@ -296,7 +296,11 @@ Added because the user suspects Dark Room (charlie) drops off. It records:
 - **silent:** no message from the box for 30 s (`CONN_SILENT_S`); heartbeats come every
   12 s.
 - **back:** the box was heard from again after offline or silent, with the downtime.
-- **reboot:** the box's heartbeat uptime went backwards.
+- **reboot:** the box's heartbeat uptime went backwards. Since firmware v51 / dash v26 the
+  line ends with the cause the chip reported (`rst` in the heartbeat and state, from
+  `esp_reset_reason()`): `power` (power was cut or the supply dropped out completely),
+  `brownout` (the supply sagged, e.g. the LED strip on a weak PSU), `crash`, `watchdog`,
+  `software` (a normal restart, e.g. after OTA) or `reset pin`. Older firmware sends no cause.
 - **weak / signal ok:** the signal dropped below -75 dBm, or recovered above -70. The gap
   between the two stops a borderline box from flooding the log.
 

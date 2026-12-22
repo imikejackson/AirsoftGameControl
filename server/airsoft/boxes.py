@@ -58,7 +58,8 @@ def on_message(client, userdata, msg):
                 prev_up = n.get("uptime_s")
                 if prev_up is not None and d["uptime_s"] < prev_up:
                     n["reboots"] = n.get("reboots", 0) + 1
-                    connmon.log(n, "reboot", f"uptime {prev_up} s -> {d['uptime_s']} s")
+                    why = f", cause: {d['rst']}" if d.get("rst") else ""
+                    connmon.log(n, "reboot", f"uptime {prev_up} s -> {d['uptime_s']} s{why}")
                 n["uptime_s"] = d["uptime_s"]
             if live and isinstance(d.get("rssi"), int):
                 if d["rssi"] < connmon.CONN_WEAK_DBM and not n.get("weak"):
@@ -70,7 +71,7 @@ def on_message(client, userdata, msg):
                     n["rssi"] = d["rssi"]
                     connmon.log(n, "signal ok", f"signal {d['rssi']} dBm")
             prev = (n.get("owner"), n.get("red_s"), n.get("blue_s"))
-            for f in ("owner", "red_s", "blue_s", "ip", "rssi", "fw", "oled"):
+            for f in ("owner", "red_s", "blue_s", "ip", "rssi", "fw", "oled", "rst"):
                 if f in d:
                     n[f] = d[f]
             # Worst WiFi signal seen since the round started (reset on Start),
