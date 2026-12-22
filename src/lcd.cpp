@@ -15,6 +15,7 @@
 #include "lcd.h"
 #include "config.h"
 
+#if HAS_LCD   // the whole driver; flags have no LCD (stubs at the end)
 #include <TFT_eSPI.h>
 
 namespace {
@@ -403,3 +404,16 @@ void lcdForceRepaint() {
   g_lastBarPct = -1;
   g_lastRssi = -999;
 }
+
+#else  // !HAS_LCD: no LCD on this node type. Every call is a no-op, and TFT_eSPI
+       // never touches its pins (GPIO 23 is the flag OLED's SCL).
+void lcdSetup() {}
+void lcdShowGame(const String &, Team, uint32_t, uint32_t, bool, Team, uint32_t,
+                 bool, const String &, bool, int32_t, int) {}
+void lcdShowWifiPicker(const char *const[], const char *const[], int, int, int) {}
+void lcdShowGameMenu(const char *, const char *const[], int, int, int) {}
+void lcdForceRepaint() {}
+void lcdBlank() {}
+void lcdShowBanner(const String &, const char *, const char *, uint16_t) {}
+void lcdShowArm(const String &, Team, uint32_t, uint32_t, Team) {}
+#endif  // HAS_LCD

@@ -44,7 +44,7 @@ Every node also has a power switch, a reset button, and USB-C or barrel-jack pow
 
 ## 2. Where it stands now
 
-- **Firmware** (`src/`, PlatformIO, Arduino-ESP32): `FIRMWARE_VERSION` **49** in [src/config.h](src/config.h).
+- **Firmware** (`src/`, PlatformIO, Arduino-ESP32): `FIRMWARE_VERSION` **50** in [src/config.h](src/config.h).
 - **Server** ([server/](server/): Flask + paho-mqtt + SSE, split into the `airsoft/` package since dash v17): `DASH_VERSION` **25**.
 - **Deployed:** 3 control points in sealed enclosures, each powered by a 5 V / 5 A supply
   with no USB access, so they're updated over WiFi (OTA) only:
@@ -353,6 +353,14 @@ heartbeat, so the simulated screens show the real version; older firmware shows 
   the title and the button hint.
 - Two panels at the same address (0x3C) on one node both get the same picture; only one
   can be shown correctly.
+- **Flag OLED pins (firmware v50): SDA = GPIO 22, SCL = GPIO 23**, not 21/22. The user asked
+  for this on 2026-12-22 because 23 and 22 sit next to each other on the board header,
+  which makes the wiring easier on the five flag boards. GPIO 23 is the LCD's MOSI, so the
+  flag build compiles the LCD out (`HAS_LCD` 0 in config.h; `lcd.cpp` becomes no-op
+  stubs). Control points keep SDA 21 / SCL 22 and the LCD. A flag whose screen is still on
+  21/22 reports `"oled": 0` until it is rewired.
+- The panel is only probed at boot (or when an `oled` size command is sent), so after
+  rewiring a running flag, power-cycle it or send it `oled 32` / `oled 64`.
 
 **Sleep:** after 10 minutes with no game running and no button presses, the box blanks its
 displays and runs a rainbow LED chase. Any button press, or a game starting, wakes it.
@@ -616,7 +624,7 @@ tables: `server/airsoft/config.py` for the dashboard, and `src/config.h` for the
 | LED strip data | 5 | config.h `PIN_LED_DATA` |
 | Onboard status pixel | 2 | config.h `PIN_STATUS_RGB` |
 | ST7789 LCD: MOSI / SCLK / CS / DC / RST | 23 / 18 / 4 / 17 / 16 | platformio.ini `build_flags` |
-| SSD1306 OLED: SDA / SCL (I2C 0x3C) | 21 / 22 | config.h `PIN_OLED_*` |
+| SSD1306 OLED: SDA / SCL (I2C 0x3C) | 21 / 22 (**flags: 22 / 23**) | config.h `PIN_OLED_*` |
 | Arcade-button lamps (planned) | 32 / 33 | not yet |
 
 - Avoid GPIO 6–11 (wired to the flash chip).

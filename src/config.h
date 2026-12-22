@@ -14,7 +14,7 @@
 // Simple monotonic integer. Increment by 1 on EVERY firmware change. Shown on
 // the e-paper so you can confirm which build a node is running — especially
 // useful for spotting whether an OTA push actually took.
-#define FIRMWARE_VERSION 49
+#define FIRMWARE_VERSION 50
 
 // ---------------------------------------------------------------------------
 // Node type selection
@@ -179,8 +179,20 @@
 // 64) because the two answer identically on the bus. It is the flags' only
 // screen: boot menus + a status screen (name, version, owner, WiFi, server).
 // Probed on the I2C bus at boot; if absent the game still runs headless.
-#define PIN_OLED_SDA    21
-#define PIN_OLED_SCL    22
+//
+// Pins: the flag build uses SDA 22 / SCL 23, which sit side by side on the
+// board header and match the OLED module's SCL-SDA order, so the five flag
+// boards wire straight across. GPIO 23 is the LCD's MOSI, so the flag build
+// has no LCD (HAS_LCD 0); control points keep SDA 21 / SCL 22 and the LCD.
+#if NODE_TYPE == NODE_TYPE_FLAG
+  #define HAS_LCD       0
+  #define PIN_OLED_SDA  22
+  #define PIN_OLED_SCL  23
+#else
+  #define HAS_LCD       1
+  #define PIN_OLED_SDA  21
+  #define PIN_OLED_SCL  22
+#endif
 #define OLED_I2C_ADDR   0x3C
 #define OLED_WIDTH      128
 #define OLED_REFRESH_MS 200UL  // ~5 Hz live update; cheap, non-blocking
