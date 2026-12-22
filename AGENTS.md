@@ -56,8 +56,7 @@ Every node also has a power switch, a reset button, and USB-C or barrel-jack pow
     uses both types yet, so only one of each name is in play at a time.
   - Hostnames are `airsoft-controlpoint-<id>.local`.
   - All three run the real Field WiFi credentials (user confirmed on 2026-10-17).
-  - alpha and charlie run firmware v52 (OTA at the field, 2026-12-22); bravo was offline then
-    and still runs older firmware.
+  - All three run firmware v52 (OTA at the field, 2026-12-22).
 - **Game modes that work:**
   - **Domination (score-based King of the Hill, since dash v12):** each held box earns its
     team points, with a "rubber band" catch-up so a team that falls far behind can come
