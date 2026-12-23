@@ -48,7 +48,8 @@ const int TIME_FONT = 6;
 const int TIME_SIZE = 2;
 
 uint16_t teamColor(Team t) {
-  return (t == TEAM_RED) ? TFT_RED : (t == TEAM_BLUE) ? TFT_BLUE : TFT_DARKGREY;
+  return (t == TEAM_RED) ? TFT_RED : (t == TEAM_BLUE) ? TFT_BLUE
+       : (t == TEAM_GREEN) ? TFT_GREEN : TFT_DARKGREY;
 }
 
 String fmtTime(uint32_t ms) {  // MM:SS, fixed width

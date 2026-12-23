@@ -73,8 +73,8 @@ def on_message(client, userdata, msg):
                     n["weak"] = False
                     n["rssi"] = d["rssi"]
                     connmon.log(n, "signal ok", f"signal {d['rssi']} dBm")
-            prev = (n.get("owner"), n.get("red_s"), n.get("blue_s"))
-            for f in ("owner", "red_s", "blue_s", "ip", "rssi", "fw", "oled", "rst"):
+            prev = (n.get("owner"), n.get("red_s"), n.get("blue_s"), n.get("green_s"))
+            for f in ("owner", "red_s", "blue_s", "green_s", "ip", "rssi", "fw", "oled", "rst"):
                 if f in d:
                     n[f] = d[f]
             # Worst WiFi signal seen since the round started (reset on Start),
@@ -84,7 +84,7 @@ def on_message(client, userdata, msg):
                 n["rssi_min"] = d["rssi"] if lo is None else min(lo, d["rssi"])
             # When owner/times change, restart the extrapolation clock (the Rush
             # arm timer, like the UI, ticks base + elapsed-since-this-moment).
-            if (n.get("owner"), n.get("red_s"), n.get("blue_s")) != prev:
+            if (n.get("owner"), n.get("red_s"), n.get("blue_s"), n.get("green_s")) != prev:
                 n["arrival"] = time.time()
             if kind == "state" and ("owner" in d or "red_s" in d):
                 n["updated"] = time.time()

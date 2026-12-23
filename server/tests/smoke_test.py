@@ -246,6 +246,36 @@ gs = json.loads(retained.get("airsoft/game/state", "{}"))
 check("flags get score_red in game/state", gs.get("score_red") == before["red"], gs)
 for nid in ("zf1", "zf2", "zf3"):
     flag(nid, "status", "offline")
+
+print("king of the hill: contractor")
+g = game()
+check("contractor off by default", g.get("contractor") is False and "green" not in g["score"], g.get("score"))
+check("contractor switch", cmd({"scope": "game", "action": "setcontractor", "on": True})[0] == 200)
+time.sleep(0.6)
+gs = json.loads(retained.get("airsoft/game/state", "{}"))
+check("flags get contractor: true", gs.get("contractor") is True, gs)
+check("score gains a contractor side", "green" in game()["score"], game()["score"])
+cmd({"scope": "game", "action": "start", "minutes": 0.1})        # a 6 s round
+time.sleep(1)
+base = dict(game()["score"])     # offline flags still count at their last owner
+for nid, owner in (("zc1", "green"), ("zc2", "green"), ("zc3", "red")):
+    flag(nid, "status", "online")
+    flag(nid, "state", {"owner": owner, "red_s": 0, "blue_s": 0, "green_s": 3})
+time.sleep(1.5)
+g = game()
+check("contractor flags counted", g and g["score"].get("green") == base["green"] + 2
+      and g["score"]["red"] == base["red"] + 1, (base, g and g["score"]))
+check("tile carries green_s", (tile("zc1") or {}).get("green_s") == 3, tile("zc1"))
+time.sleep(5)
+gs = json.loads(retained.get("airsoft/game/state", "{}"))
+check("score_green in game/state", gs.get("score_green") == 2, gs)
+cmd({"scope": "game", "action": "setcontractor", "on": False})
+time.sleep(0.6)
+gs = json.loads(retained.get("airsoft/game/state", "{}"))
+check("switch off reaches the flags", gs.get("contractor") is False, gs)
+check("final count keeps contractor flags", game()["score"].get("green") == 2, game()["score"])
+for nid in ("zc1", "zc2", "zc3"):
+    flag(nid, "status", "offline")
 cmd({"scope": "game", "action": "setmode", "mode": "domination"})
 
 print()

@@ -15,6 +15,8 @@ class Mode:
     # Show each point's per-team hold time on the dashboard tiles. Off = the
     # tile shows only the point's name and who holds it.
     show_hold_time = True
+    # Offer the King of the Hill Contractor switch (a third side, green).
+    offers_contractor = False
 
     def init(self, game):
         """Add this mode's default keys to the game dict (at startup)."""
@@ -44,18 +46,21 @@ class Mode:
         return {}
 
     def score(self, game):
-        """(red, blue) team scores for a mode with a red-vs-blue result, else
-        None. Drives the winner callout, the dashboard result and score_red /
-        score_blue in airsoft/game/state."""
+        """(red, blue) team scores for a mode with a red-vs-blue result, or
+        (red, blue, green) when the Contractor is a third side, else None.
+        Drives the winner callout, the dashboard result and score_red /
+        score_blue (/ score_green) in airsoft/game/state."""
         return None
 
     def winner(self, game):
-        """'red', 'blue' or 'tie' from score(), or None for modes without one."""
+        """'red', 'blue', 'green' or 'tie' from score(), or None for modes
+        without one. A tie for the lead is a tie."""
         s = self.score(game)
         if s is None:
             return None
-        red, blue = s
-        return "red" if red > blue else "blue" if blue > red else "tie"
+        top = max(s)
+        leaders = [side for side, v in zip(("red", "blue", "green"), s) if v == top]
+        return leaders[0] if len(leaders) == 1 else "tie"
 
     def end_clip(self, game):
         """Field-speaker clip when the clock runs out (None = say nothing)."""
@@ -79,7 +84,7 @@ class Mode:
 
 def owners(node_type):
     """{node id: owner} for every node of node_type the server has heard from,
-    each at its last reported owner ('red' / 'blue' / 'none')."""
+    each at its last reported owner ('red' / 'blue' / 'green' / 'none')."""
     from .. import hub
     with hub.nodes_lock:
         return {n.get("id"): n.get("owner", "none") for n in hub.nodes.values()

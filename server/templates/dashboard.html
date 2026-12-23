@@ -60,6 +60,7 @@
   .row.owner { display:none; justify-content:center; padding:22px 14px;
         font-size:30px; font-weight:800; letter-spacing:.12em; background:#20242b; color:#7d8794; }
   .row.owner.red { background:#c0212e; color:#fff; } .row.owner.blue { background:#1f4fd0; color:#fff; }
+  .row.owner.green { background:#1f8a3b; color:#fff; }
   body.notime .row.red, body.notime .row.blue { display:none; }
   body.notime .row.owner { display:flex; }
   .foot { padding:8px 14px; font-size:12px; color:#7d8794; display:flex;
@@ -127,17 +128,20 @@
   #results .rtable td.rate .boost { color:#ffcf5c; } #results .rtable td.rate .drag { color:#7d8794; }
   #results .scroll { overflow-x:auto; }
   #results .r-red td { color:#ff6b6b; } #results .r-blue td { color:#6b9bff; }
+  #results .r-green td { color:#5fd47e; }
   #results .rtable td.lead { text-decoration:underline; text-underline-offset:4px; }
   #results .rwin { margin-top:12px; font-size:22px; font-weight:800; letter-spacing:.04em; }
   #results .rwin .ww-red { color:#ff6b6b; } #results .rwin .ww-blue { color:#6b9bff; }
+  #results .rwin .ww-green { color:#5fd47e; }
   /* Score on the left, every point in play down the right, colored by owner,
      so a phone sees who holds what without scrolling to the tiles. */
   #results .rbody { display:flex; flex-wrap:wrap; gap:6px 12px; align-items:flex-start; }
   #results .scroll { flex:0 1 auto; }
   #results .plist { flex:1 1 120px; display:flex; flex-direction:column; gap:4px; margin-top:6px; }
   #results .plist .pt { padding:5px 8px; border-radius:6px; font-size:15px; font-weight:700;
-        color:#fff; background:#1f8a3b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        color:#fff; background:#4a525e; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #results .plist .pt.red { background:#c0212e; } #results .plist .pt.blue { background:#1f4fd0; }
+  #results .plist .pt.green { background:#1f8a3b; }  /* Contractor; gray = neutral */
   #results .plist .pt.off { opacity:.45; }
   #results .plist .pt.off::after { content:" (offline)"; font-weight:400; font-size:12px; }
   /* Count modes (King of the Hill): the score IS the points held; no rate or time. */
@@ -226,6 +230,13 @@
       <span id="domhint" class="modehint">Each point you hold scores every 5 s — highest score wins.
         Catch-up speeds up the trailing team and slows the leader.</span>
     </span>
+    <span id="kothctl" class="ctl" style="display:none">
+      <label class="ctl refonly">Contractor
+        <select id="contractor" class="sel" title="A third side: press red and blue together to capture a flag for the Contractor">
+          <option value="off">Off</option><option value="on">On</option>
+        </select></label>
+      <span id="contractorTxt" class="modehint"></span>
+    </span>
   </div>
 </header>
 <div id="results">
@@ -236,6 +247,7 @@
     <tbody>
       <tr class="r-red"><td class="tm">RED</td><td class="sc"></td><td class="rate"></td><td class="nn"></td><td class="tt"></td></tr>
       <tr class="r-blue"><td class="tm">BLUE</td><td class="sc"></td><td class="rate"></td><td class="nn"></td><td class="tt"></td></tr>
+      <tr class="r-green" style="display:none"><td class="tm">CONTRACTOR</td><td class="sc"></td><td class="rate"></td><td class="nn"></td><td class="tt"></td></tr>
     </tbody>
   </table></div>
   <div class="plist"></div>
@@ -284,6 +296,8 @@ function nodeName(id){ return LABELS[id] || (id||'?'); }
 let audioOn = false, audioCtx = null;
 const SUMMARY_MS = 45000;   // state-summary cadence (ms)
 function cap(s){ return s ? s[0].toUpperCase() + s.slice(1) : s; }
+// Owner sides; 'green' is the King of the Hill Contractor (shown as Contractor).
+const SIDES = ['red', 'blue', 'green'];
 function joinNames(a){ a = a.map(cap);
   if (!a.length) return ''; if (a.length === 1) return a[0];
   if (a.length === 2) return a[0] + ' and ' + a[1];
@@ -293,7 +307,7 @@ function tone(team){
   try {
     if (!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
     const t = audioCtx.currentTime, o = audioCtx.createOscillator(), g = audioCtx.createGain();
-    const base = team === 'red' ? 420 : team === 'blue' ? 620 : 520;
+    const base = team === 'red' ? 420 : team === 'blue' ? 620 : team === 'green' ? 760 : 520;
     o.type = 'sine'; o.frequency.setValueAtTime(base, t);
     o.frequency.exponentialRampToValueAtTime(base*1.5, t+0.12);
     g.gain.setValueAtTime(0.001, t);
@@ -315,26 +329,34 @@ function gameStats(){
     if (d.owner==='red') redN++; else if (d.owner==='blue') blueN++; }
   return {redT, blueT, redN, blueN};
 }
-// The winner comes from game.score (any mode with a red-vs-blue score).
+// The winner comes from game.score (any mode with a red-vs-blue score; King of
+// the Hill adds green, the Contractor, as a third side).
 function winnerText(s){
-  if (s.red > s.blue) return {team:'red', say:'Red wins, ' + s.red + ' to ' + s.blue};
-  if (s.blue > s.red) return {team:'blue', say:'Blue wins, ' + s.blue + ' to ' + s.red};
-  return {team:null, say:"it's a tie at " + s.red}; }
+  const sides = SIDES.filter(t => s[t] !== undefined).sort((a, b) => s[b] - s[a]);
+  const [a, b] = sides;
+  if (s[a] > s[b]) {
+    const rest = sides.slice(1).map(t => s[t]).join(' to ');
+    return {team:a, say:(a === 'green' ? 'The Contractor' : cap(a)) + ' wins, ' + s[a] + ' to ' + rest};
+  }
+  return {team:null, say:"it's a tie at " + s[a]}; }
 function summarize(){
-  const red=[], blue=[], neu=[];
+  const red=[], blue=[], green=[], neu=[];
   const active = game.active || ALL_TYPES;
   for (const k in nodes){ const n = nodes[k];
     if (n.stale || !active.includes(n.data.type)) continue;
     const id = nodeName(n.data.id);
     if (n.data.owner==='red') red.push(id);
-    else if (n.data.owner==='blue') blue.push(id); else neu.push(id); }
-  const total = red.length + blue.length + neu.length;
+    else if (n.data.owner==='blue') blue.push(id);
+    else if (n.data.owner==='green') green.push(id); else neu.push(id); }
+  const total = red.length + blue.length + green.length + neu.length;
   if (!total) return '';
   if (red.length === total) return 'Red holds all ' + total + ' points.';
   if (blue.length === total) return 'Blue holds all ' + total + ' points.';
+  if (green.length === total) return 'The Contractor holds all ' + total + ' points.';
   const parts = [];
   if (red.length) parts.push('Red holds ' + joinNames(red));
   if (blue.length) parts.push('Blue holds ' + joinNames(blue));
+  if (green.length) parts.push('The Contractor holds ' + joinNames(green));
   if (neu.length) parts.push(joinNames(neu) + (neu.length===1 ? ' is neutral' : ' are neutral'));
   return parts.join('. ') + '.';
 }
@@ -430,9 +452,15 @@ function renderResults(){
   q('.rtitle').textContent = (game.running ? (isDom ? 'SCORE' : 'FLAGS HELD')
       : (game.remaining_s === 0 ? 'GAME OVER — TIME!' : (over ? 'GAME STOPPED' : 'READY')))
       + (neutral ? ' · ' + neutral + ' neutral' : '');
-  q('.r-red .sc').textContent = sc.red;     q('.r-blue .sc').textContent = sc.blue;
-  q('.r-red .sc').classList.toggle('lead', sc.red > sc.blue);
-  q('.r-blue .sc').classList.toggle('lead', sc.blue > sc.red);
+  const hasGreen = sc.green !== undefined;     // Contractor in this round
+  const sides = SIDES.filter(t => sc[t] !== undefined);
+  const hi = Math.max(...sides.map(t => sc[t]));
+  const leaders = sides.filter(t => sc[t] === hi);
+  q('.r-green').style.display = hasGreen ? '' : 'none';
+  for (const t of sides){
+    q('.r-' + t + ' .sc').textContent = sc[t];
+    q('.r-' + t + ' .sc').classList.toggle('lead', leaders.length === 1 && leaders[0] === t);
+  }
   if (isDom){
     const dom = game.dom || {red_ppm:0, blue_ppm:0, red_mult:1, blue_mult:1};
     const {redT, blueT, redN, blueN} = gameStats();
@@ -441,21 +469,23 @@ function renderResults(){
     q('.r-red .nn').textContent = redN;        q('.r-blue .nn').textContent = blueN;
     q('.r-red .tt').textContent = fmt(redT);   q('.r-blue .tt').textContent = fmt(blueT);
   }
-  // Points in play, colored by owner (green = neutral); offline ones dimmed.
+  // Points in play, colored by owner (gray = neutral, green = Contractor);
+  // offline ones dimmed.
   const active = game.active || ALL_TYPES;
   const pts = Object.values(nodes).filter(n => active.includes(n.data.type))
       .sort((a, b) => nodeName(a.data.id).localeCompare(nodeName(b.data.id)));
   q('.plist').innerHTML = pts.map(n => {
-    const o = n.data.owner === 'red' || n.data.owner === 'blue' ? n.data.owner : '';
+    const o = SIDES.includes(n.data.owner) ? n.data.owner : '';
     return '<div class="pt ' + o + (n.stale ? ' off' : '') + '">' + esc(nodeName(n.data.id)) + '</div>';
   }).join('');
-  const lead = sc.red > sc.blue ? ['RED','ww-red'] : sc.blue > sc.red ? ['BLUE','ww-blue'] : null;
-  const hi = Math.max(sc.red, sc.blue), lo = Math.min(sc.red, sc.blue);
-  const margin = isDom ? ' by ' + (hi - lo) : ', ' + unit(hi) + ' to ' + lo;
+  const lead = leaders.length === 1
+      ? [leaders[0] === 'green' ? 'CONTRACTOR' : leaders[0].toUpperCase(), 'ww-' + leaders[0]] : null;
+  const others = sides.filter(t => !lead || t !== leaders[0]).map(t => sc[t]).sort((a, b) => b - a);
+  const margin = isDom ? ' by ' + (hi - others[0]) : ', ' + unit(hi) + ' to ' + others.join(' to ');
   if (over) {
     q('.rwin').innerHTML = lead
         ? ('WINNER: <span class="'+lead[1]+'">'+lead[0]+'</span>' + margin)
-        : (isDom ? 'TIE at ' + sc.red : 'TIE, ' + unit(sc.red) + ' each');
+        : (isDom ? 'TIE at ' + hi : 'TIE, ' + unit(hi) + ' each');
   } else if (game.running) {
     q('.rwin').innerHTML = lead
         ? ('<span class="'+lead[1]+'">'+lead[0]+'</span> leads' + margin) : 'Tied';
@@ -633,7 +663,7 @@ function drawFlagScreen(cv, n){
   const ctx = cv.getContext('2d');
   oledMono = H === 32;
   const owner = n.stale ? 'none' : d.owner;
-  const ownerTxt = {red:'RED', blue:'BLUE'}[owner] || 'NEUTRAL';
+  const ownerTxt = {red:'RED', blue:'BLUE', green:'CONTRACTOR'}[owner] || 'NEUTRAL';
   const up = !n.stale, srv = up ? 'SRV OK' : 'NO SRV';
   ctx.fillStyle = OLED.black; ctx.fillRect(0, 0, 128, H);
   const ver = 'v' + (d.fw != null ? d.fw : '?');
@@ -643,7 +673,8 @@ function drawFlagScreen(cv, n){
   if (H === 64){
     gfxText(ctx, 0, 8, up && d.rssi != null ? 'WiFi ' + d.rssi + ' dBm' : 'WiFi --', 1);
     gfxRight(ctx, 8, srv);
-    gfxCenter(ctx, 26, ownerTxt, 3);
+    if (ownerTxt.length <= 7) gfxCenter(ctx, 26, ownerTxt, 3);
+    else gfxCenter(ctx, 30, ownerTxt, 2);      // CONTRACTOR: too wide for size 3
     const rem = game.remaining_s;
     const clock = game.running ? (rem != null ? 'TIME ' + mss(rem) : 'GAME ON')
         : rem === 0 ? 'GAME OVER' : rem > 0 ? 'STOPPED ' + mss(rem) : 'NO GAME';
@@ -731,14 +762,15 @@ function render(){
     // still counts it; the dimmed tile and "offline" footer show the dropout).
     const own = n.data.owner || 'none';
     const ob = el.querySelector('.row.owner');
-    ob.className = 'row owner' + (own === 'red' || own === 'blue' ? ' ' + own : '');
-    ob.textContent = own === 'red' ? 'RED' : own === 'blue' ? 'BLUE' : 'NEUTRAL';
+    ob.className = 'row owner' + (SIDES.includes(own) ? ' ' + own : '');
+    ob.textContent = own === 'green' ? 'CONTRACTOR' : SIDES.includes(own) ? own.toUpperCase() : 'NEUTRAL';
     el.querySelector('.rt').textContent = fmt(liveSecs(n,'red'));
     el.querySelector('.bt').textContent = fmt(liveSecs(n,'blue'));
     renderSignal(el.querySelector('.sig'), n);
     renderConn(el.querySelector('.conn'), n);
     el.querySelector('.cap').textContent = (!n.stale && n.data.owner && n.data.owner!=='none')
-        ? ('held by ' + n.data.owner) : (n.stale ? 'offline' : 'neutral');
+        ? ('held by ' + (n.data.owner === 'green' ? 'the Contractor' : n.data.owner))
+        : (n.stale ? 'offline' : 'neutral');
     if (simMode !== 'off'){ const cv = el.querySelector('.lcdsim canvas');
       if (n.data.type === 'flag') drawFlagScreen(cv, n); else drawBoxScreen(cv, n, simMode); }
   }
@@ -775,6 +807,10 @@ const rushCtl = document.getElementById('rushctl');
 const domCtl = document.getElementById('domctl');
 const catchupSel = document.getElementById('catchup');
 catchupSel.onchange = () => sendCmd({scope:'game', action:'setcatchup', level: catchupSel.value});
+const CONTRACTOR_MODES = {{ contractor_modes|safe }};   // King of the Hill modes
+const kothCtl = document.getElementById('kothctl');
+const contractorSel = document.getElementById('contractor');
+contractorSel.onchange = () => sendCmd({scope:'game', action:'setcontractor', on: contractorSel.value === 'on'});
 const attackerSel = document.getElementById('attacker');
 const defuseSel = document.getElementById('defuse');
 modeSel.onchange = () => sendCmd({scope:'game', action:'setmode', mode: modeSel.value});
@@ -799,6 +835,11 @@ es.onmessage = (e) => {
     rushCtl.style.display = isRush ? 'inline-flex' : 'none';
     domCtl.style.display = (d.mode === 'domination') ? 'inline-flex' : 'none';
     if (d.catchup) catchupSel.value = d.catchup;
+    kothCtl.style.display = CONTRACTOR_MODES.includes(d.mode) ? 'inline-flex' : 'none';
+    contractorSel.value = d.contractor ? 'on' : 'off';
+    document.getElementById('contractorTxt').textContent = d.contractor
+        ? 'Contractor is ON: press red and blue together to take a flag for the Contractor.'
+        : (IS_REF ? '' : 'Contractor: off.');
     document.getElementById('modeTxt').textContent = (MODE_LABELS[d.mode] || d.mode || '').toUpperCase();
     document.getElementById('catchupTxt').textContent =
         'Catch-up: ' + cap(d.catchup || 'off') + ' — a team that falls far behind scores faster.';
@@ -835,12 +876,14 @@ es.onmessage = (e) => {
   const prev = nodes[key];
   const prevOwner = prev ? prev.data.owner : null;
   const changed = !prev || prev.data.owner !== d.owner
-      || prev.data.red_s !== d.red_s || prev.data.blue_s !== d.blue_s;
+      || prev.data.red_s !== d.red_s || prev.data.blue_s !== d.blue_s
+      || prev.data.green_s !== d.green_s;
   nodes[key] = { data: d, lastMsg: Date.now(),
                  arrival: changed ? Date.now() : prev.arrival };
   render();
-  if (audioOn && prev && prevOwner !== d.owner && (d.owner === 'red' || d.owner === 'blue')) {
-    announce('cap_' + d.id + '_' + d.owner, nodeName(d.id) + ' taken by ' + cap(d.owner) + '.', d.owner);
+  if (audioOn && prev && prevOwner !== d.owner && SIDES.includes(d.owner)) {
+    announce('cap_' + d.id + '_' + d.owner,
+             nodeName(d.id) + ' taken by ' + (d.owner === 'green' ? 'the Contractor' : cap(d.owner)) + '.', d.owner);
   }
 };
 // Audio enable toggle — the tap also unlocks browser audio for this device.

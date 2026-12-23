@@ -49,6 +49,7 @@ const char *ownerLabel(Team owner) {
   switch (owner) {
     case TEAM_RED:  return "RED";
     case TEAM_BLUE: return "BLUE";
+    case TEAM_GREEN: return "CONTRACTOR";
     default:        return "NEUTRAL";
   }
 }
@@ -173,8 +174,11 @@ void oledShowStatus(const String &nodeName, Team owner, bool wifiUp, int rssi,
     // Yellow band (rows 0-15): name + version, then WiFi and server link.
     drawAt(0, 8, wifiUp ? "WiFi " + String(rssi) + " dBm" : String("WiFi --"), 1);
     drawRight(8, srv);
-    // Blue area: the owner, big, then the game clock.
-    drawCentered(26, ownerLabel(owner), 3);
+    // Blue area: the owner, big, then the game clock. Size 3 fits 7 letters;
+    // "CONTRACTOR" drops to size 2, centered on the same band.
+    const char *who = ownerLabel(owner);
+    if (strlen(who) <= 7) drawCentered(26, who, 3);
+    else                  drawCentered(30, who, 2);
     String clock;
     if (running)              clock = remainingS >= 0 ? "TIME " + fmtClock(remainingS) : "GAME ON";
     else if (remainingS == 0) clock = "GAME OVER";

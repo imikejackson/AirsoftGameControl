@@ -14,7 +14,12 @@ unsigned long g_lastFrame = 0;
 const unsigned long FRAME_MS = 40;  // ~25 fps
 
 CRGB teamColor(Team t) {
-  return (t == TEAM_RED) ? CRGB::Red : (t == TEAM_BLUE) ? CRGB::Blue : CRGB::Black;
+  switch (t) {
+    case TEAM_RED:   return CRGB::Red;
+    case TEAM_BLUE:  return CRGB::Blue;
+    case TEAM_GREEN: return CRGB::Green;   // Contractor
+    default:         return CRGB::Black;
+  }
 }
 
 }  // namespace

@@ -27,6 +27,7 @@ void statusLedShowTeam(Team team) {
   switch (team) {
     case TEAM_RED:  statusLedSetColor(kLevel, 0, 0); break;
     case TEAM_BLUE: statusLedSetColor(0, 0, kLevel); break;
+    case TEAM_GREEN: statusLedSetColor(0, kLevel, 0); break;
     default:        statusLedSetColor(0, 0, 0); break;
   }
 }

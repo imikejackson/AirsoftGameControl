@@ -41,6 +41,11 @@ void gameSetRunning(bool running);
 void gameSetLocked(bool locked);
 bool gameLocked();
 
+// King of the Hill Contractor (from airsoft/game/state "contractor"): when on,
+// pressing red and blue together captures for TEAM_GREEN.
+void gameSetContractor(bool on);
+bool gameContractor();
+
 // Game countdown clock, driven by the server via airsoft/game/state. The node
 // displays the remaining time and freezes itself if it reaches zero (a local
 // fallback so the round still ends if the server becomes unreachable).

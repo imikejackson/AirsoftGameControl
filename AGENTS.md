@@ -44,8 +44,8 @@ Every node also has a power switch, a reset button, and USB-C or barrel-jack pow
 
 ## 2. Where it stands now
 
-- **Firmware** (`src/`, PlatformIO, Arduino-ESP32): `FIRMWARE_VERSION` **53** in [src/config.h](src/config.h).
-- **Server** ([server/](server/): Flask + paho-mqtt + SSE, split into the `airsoft/` package since dash v17): `DASH_VERSION` **28**.
+- **Firmware** (`src/`, PlatformIO, Arduino-ESP32): `FIRMWARE_VERSION` **54** in [src/config.h](src/config.h).
+- **Server** ([server/](server/): Flask + paho-mqtt + SSE, split into the `airsoft/` package since dash v17): `DASH_VERSION` **29**.
 - **Deployed:** 3 control points in sealed enclosures, each powered by a 5 V / 5 A supply
   with no USB access, so they're updated over WiFi (OTA) only:
   - `alpha` = Pink Hallway
@@ -72,6 +72,27 @@ Every node also has a power switch, a reset button, and USB-C or barrel-jack pow
     count freezes at time-up. Built and tested on the bench, not yet played.
     During the game the dashboard tiles show only each flag's name and owner, never
     hold time (the mode sets `show_hold_time = False`; dash v23).
+  - **Contractor (firmware v54, dash v29):** a third side in every King of the Hill mode,
+    switched on by the referee ("Contractor: Off/On" in the mode bar; off by default,
+    allowed mid-round). The user asked for it on 2026-12-23. **Pressing red and blue
+    together captures a flag for the Contractor**, whose owner value is `green`.
+    - While it's on, a single press waits `CONTRACTOR_WINDOW_MS` (250 ms) for the other
+      button; both within the window = Contractor, otherwise that team captures when the
+      window ends (a tap still counts). With it off, captures stay instant as before.
+    - A button held through a Contractor-game capture doesn't count again until it is
+      released, so a Contractor letting go of one button late doesn't hand the flag over.
+    - The user chose: Contractor flags count like a team's, so **the Contractor can win**
+      ("Time! The Contractor wins.", clip `over_green`). `score()` returns
+      (red, blue, green) while it's on (or still holds flags); `Mode.winner()` handles three
+      sides and a tie for the lead. `airsoft/game/state` gets `contractor` and `score_green`.
+    - Offered by `KothBase` in `airsoft/modes/koth.py` (`offers_contractor = True`), so
+      King of the Hill (Random) gets it by subclassing. Not offered in Domination (user
+      choice).
+    - Flags show a green chase and "CONTRACTOR" on the OLED; the dashboard adds a
+      Contractor score row and green tiles. The score panel's point list now shows
+      neutral points gray (was green) so green means Contractor.
+    - **Open:** the strip shows green for a neutral flag in a running game too, which
+      clashes with Contractor green. The user wants to settle that next.
 - **Score panel point list (dash v24):** in any scored mode, the score panel lists every
   point in play down its right side, colored red, blue or green (neutral), so a phone sees
   who holds what without scrolling to the tiles. The user asked for a tight 6 px margin

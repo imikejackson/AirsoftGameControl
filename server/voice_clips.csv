@@ -9,6 +9,7 @@ time_up,Time! Game over.,The clock runs out (Timer mode; no winner to announce),
 over_red,Time! Red wins.,Domination ends with Red ahead,browser
 over_blue,Time! Blue wins.,Domination ends with Blue ahead,browser
 over_tie,Time! It's a tie.,Domination ends tied,browser
+over_green,Time! The Contractor wins.,King of the Hill ends with the Contractor ahead,browser
 reminder_dead_men,Dead men don't talk.,Repeating reminder,speaker
 reminder_call_hits,Call your own hits.,Repeating reminder,speaker
 reminder_eye_pro,Keep your eye protection on at all times.,Repeating reminder,speaker

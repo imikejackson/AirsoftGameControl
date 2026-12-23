@@ -14,7 +14,7 @@
 // Simple monotonic integer. Increment by 1 on EVERY firmware change. Shown on
 // the e-paper so you can confirm which build a node is running — especially
 // useful for spotting whether an OTA push actually took.
-#define FIRMWARE_VERSION 53
+#define FIRMWARE_VERSION 54
 
 // ---------------------------------------------------------------------------
 // Node type selection
@@ -165,6 +165,13 @@
 // effective capture time lands at ~CAPTURE_HOLD_MS instead of dragging out over
 // several retries. The countdown pauses (does not reset) during the gap.
 #define CAPTURE_GRACE_MS 200UL
+
+// Contractor (King of the Hill, when the referee turns it on): pressing red and
+// blue together captures for the Contractor. People never press two buttons in
+// exactly the same instant, so while it is on, a single press waits this long
+// for the other button before it counts as that team's capture. Both pressed
+// within the window = Contractor. With Contractor off, captures stay instant.
+#define CONTRACTOR_WINDOW_MS 250UL
 
 // ---------------------------------------------------------------------------
 // Onboard status RGB LED

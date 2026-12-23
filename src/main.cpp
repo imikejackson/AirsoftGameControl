@@ -58,6 +58,7 @@ static void publishGameState() {
   String payload = String("{\"owner\":\"") + teamName(gameOwner()) +
                    "\",\"red_s\":" + String(gameCumulativeMs(TEAM_RED) / 1000) +
                    ",\"blue_s\":" + String(gameCumulativeMs(TEAM_BLUE) / 1000) +
+                   ",\"green_s\":" + String(gameCumulativeMs(TEAM_GREEN) / 1000) +
                    ",\"running\":" + (gameRunning() ? "true" : "false") + "}";
   mqttPublishState(payload);
 }
@@ -78,6 +79,7 @@ static void onMqttCommand(const String &topic, const String &payload) {
     long rem = doc["remaining_s"] | -1L;
     if (rem >= 0) gameSetCountdown((uint32_t)rem * 1000UL);
     gameSetRunning(doc["running"] | false);
+    gameSetContractor(doc["contractor"] | false);  // King of the Hill option
     // Node types the selected mode uses. Absent (older server) = all of them.
     JsonVariant active = doc["active"];
     if (active.is<JsonArray>()) {
@@ -125,9 +127,11 @@ static void pollSerialCommands() {
     return;
   }
   if (line == "score") {
-    Serial.printf("[game] owner=%s red=%lus blue=%lus\n", teamName(gameOwner()),
+    Serial.printf("[game] owner=%s red=%lus blue=%lus contractor=%lus\n",
+                  teamName(gameOwner()),
                   (unsigned long)(gameCumulativeMs(TEAM_RED) / 1000),
-                  (unsigned long)(gameCumulativeMs(TEAM_BLUE) / 1000));
+                  (unsigned long)(gameCumulativeMs(TEAM_BLUE) / 1000),
+                  (unsigned long)(gameCumulativeMs(TEAM_GREEN) / 1000));
     return;
   }
   Serial.println("[cfg] commands: wifi <ssid> <pass> | presets | preset <n> "
@@ -474,11 +478,13 @@ static void updateStatusLed() {
   uint8_t r = 0, g = 0, b = 0;
   if (gameCaptureInProgress()) {
     const bool on = (millis() / 200) % 2;  // ~2.5 Hz blink while capturing
-    if (on) (gameCapturingTeam() == TEAM_RED ? r : b) = 60;
+    const Team c = gameCapturingTeam();
+    if (on) (c == TEAM_RED ? r : c == TEAM_GREEN ? g : b) = 60;
   } else {
     const Team owner = gameOwner();
     if (owner == TEAM_RED) r = 60;
     else if (owner == TEAM_BLUE) b = 60;
+    else if (owner == TEAM_GREEN) g = 60;
   }
   static uint8_t lr = 1, lg = 1, lb = 1;  // impossible init -> first write
   if (r != lr || g != lg || b != lb) {
