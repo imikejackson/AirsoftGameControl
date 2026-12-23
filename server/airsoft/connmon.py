@@ -21,6 +21,10 @@ CONN_WEAK_DBM = -75
 CONN_OK_DBM = -70             # hysteresis so a borderline box doesn't spam the log
 CONN_LOG_DIR = os.path.join(config.SERVER_DIR, "logs")
 CONN_LOG_FILE = os.path.join(CONN_LOG_DIR, "connections.log")
+# Once-a-minute health readings per box (firmware v53+: free heap, lowest
+# free heap, slowest loop pass), to look back at the hours before a freeze.
+HEALTH_LOG_FILE = os.path.join(CONN_LOG_DIR, "health.log")
+HEALTH_EVERY_S = 60
 recent = deque(maxlen=300)    # recent events for the referee page
 
 
@@ -41,6 +45,26 @@ def log(n, event, detail=""):
         print(f"[dash] can't write {CONN_LOG_FILE}: {err}")
     print(f"[conn] {e['node']} {event} {detail}")
     hub.broadcast({"kind": "connlog", **e})
+
+
+def health(n, d):
+    """Append a box's heartbeat readings to logs/health.log, at most once per
+    HEALTH_EVERY_S per box. Called with hub.nodes_lock held."""
+    if "heap" not in d:
+        return                       # firmware older than v53
+    now = time.time()
+    if now - n.get("health_t", 0) < HEALTH_EVERY_S:
+        return
+    n["health_t"] = now
+    try:
+        os.makedirs(CONN_LOG_DIR, exist_ok=True)
+        with open(HEALTH_LOG_FILE, "a") as f:
+            stamp = datetime.fromtimestamp(now).strftime("%Y-%m-%d %H:%M:%S")
+            f.write(f"{stamp}  {n['id']:<10} up {d.get('uptime_s')} s  rssi {d.get('rssi')}"
+                    f"  heap {d.get('heap')}  heap_min {d.get('heap_min')}"
+                    f"  loop_max {d.get('loop_max')} ms\n")
+    except OSError as err:
+        print(f"[dash] can't write {HEALTH_LOG_FILE}: {err}")
 
 
 def mark_down(n, reason, now):

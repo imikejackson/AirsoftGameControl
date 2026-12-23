@@ -20,6 +20,7 @@
 #include "oled.h"
 #include "lcd.h"
 #include "leds.h"
+#include "diag.h"
 
 // Standalone mode (chosen in the boot mode picker): the node runs a local game
 // and ignores the server's authoritative airsoft/game/state, so a locally
@@ -95,6 +96,14 @@ static void onMqttCommand(const String &topic, const String &payload) {
   }
   // Per-node panel size, e.g. payload "oled 32" on airsoft/flag/<id>/command.
   if (topic != "airsoft/game/command" && handleOledCommand(payload)) return;
+#ifdef DIAG_TEST
+  // Test builds only (-D DIAG_TEST): hang the loop on purpose so the watchdog
+  // restart and the "hung_in" report can be checked on real hardware.
+  if (topic != "airsoft/game/command" && payload == "diag freeze") {
+    Serial.println("[diag] freezing the loop on request (test build)");
+    for (;;) delay(1000);
+  }
+#endif
   if (payload.indexOf("reset") >= 0) gameReset();
   else if (payload.indexOf("start") >= 0) gameSetRunning(true);
   else if (payload.indexOf("stop") >= 0) gameSetRunning(false);
@@ -169,6 +178,7 @@ static int runWifiPicker(bool live) {
   bool interacted = false;  // first press freezes the auto-select countdown
   int chosen = -1;
   for (;;) {
+    diagFeed();  // a menu waiting on the players is not a freeze
     if (live) { networkLoop(); otaLoop(); mqttLoop(); }
     buttonsLoop();
     const bool red  = buttonPressed(TEAM_RED);
@@ -232,6 +242,7 @@ static void runLocalGameMenu() {
   Serial.println("[game] local game menu open");
   const unsigned long start = millis();
   for (;;) {
+    diagFeed();  // a menu waiting on the players is not a freeze
     networkLoop();  // keep the connection alive while we block here
     otaLoop();
     mqttLoop();
@@ -289,6 +300,7 @@ static int runModePicker(bool live) {
   bool interacted = false;  // first press freezes the auto-select countdown
   int chosen = 0;  // timeout -> Connected
   for (;;) {
+    diagFeed();  // a menu waiting on the players is not a freeze
     if (live) { networkLoop(); otaLoop(); mqttLoop(); }
     buttonsLoop();
     const bool red  = buttonPressed(TEAM_RED);
@@ -406,6 +418,7 @@ static void updateSleep() {
 void setup() {
   Serial.begin(SERIAL_BAUD);
   delay(200);  // brief settle so the first logs aren't lost; only in setup()
+  diagSetup();  // read the previous boot's breadcrumb before anything else
   Serial.println();
   Serial.println("=== Airsoft Control Point System ===");
   Serial.printf("node type: %s\n", NODE_TYPE_STR);
@@ -450,6 +463,7 @@ void setup() {
   if (g_standalone) gameStartLocal((uint32_t)localDurationMs);
 
   g_lastActivityMs = millis();  // don't sleep immediately after boot
+  diagArmWatchdog();  // from here on a frozen loop restarts the chip
 }
 
 // Drive the onboard RGB from the GAME state: solid owner color when held, the
@@ -474,24 +488,34 @@ static void updateStatusLed() {
 }
 
 void loop() {
+  diagLoopStart();      // feed the loop watchdog; time this pass
+  diagStage(DIAG_WIFI);
   networkLoop();        // drive WiFi connect/reconnect state machine
+  diagStage(DIAG_OTA);
   otaLoop();            // service OTA listener (arms once WiFi is up)
+  diagStage(DIAG_MQTT);
   mqttLoop();           // drive MQTT connect/reconnect + service messages
+  diagStage(DIAG_SERIAL);
   pollSerialCommands(); // runtime provisioning (wifi/nodeid/mqtt/...)
 
+  diagStage(DIAG_BUTTONS);
   buttonsLoop();       // debounce + button edge events
+  diagStage(DIAG_MENU);
   handleConfigCombo(); // both buttons held COMBO_HOLD_MS -> runtime config menus
 
+  diagStage(DIAG_GAME);
   updateStandby();     // mode doesn't use this node type -> neutral, locked, rainbow
   gameLoop();          // capture countdown, ownership transfer, cumulative timers
 
   // Reset button held -> open the local game menu (only if a reset button is
   // wired; the config combo above is the button-only equivalent).
-  if (gameConsumeMenuRequest()) runLocalGameMenu();
+  if (gameConsumeMenuRequest()) { diagStage(DIAG_MENU); runLocalGameMenu(); }
 
   // On a game-state change (capture, reset, or start/stop), report over MQTT.
+  diagStage(DIAG_PUBLISH);
   if (gameConsumeStateChanged()) publishGameState();
 
+  diagStage(DIAG_LEDS);
   updateSleep();  // blank displays + rainbow after idle; wake on activity
 
   const bool locked = (g_rushStatus == "pending" || g_rushStatus == "detonated");
@@ -507,6 +531,7 @@ void loop() {
     } else {
       ledsShowLocked(false);  // pending: amber standby
     }
+    diagStage(DIAG_LCD);
     lcdShowBanner(nodeLabel(), det ? "DETONATED" : "STAND BY",
                   det ? "bomb down" : "not your turn",
                   det ? COL_RED : COL_AMBER);
@@ -516,6 +541,7 @@ void loop() {
     const uint8_t pct =
         (g_rushArmS >= fuse) ? 100 : (uint8_t)(g_rushArmS * 100 / fuse);
     ledsShowArm(pct, g_rushAttacker);
+    diagStage(DIAG_LCD);
     lcdShowArm(nodeLabel(), g_rushAttacker, g_rushArmS, g_rushFuseS, gameOwner());
   } else {
     updateStatusLed();  // onboard RGB reflects ownership/capture
@@ -529,11 +555,13 @@ void loop() {
     // throttles itself and no-ops if not connected.
     const int32_t remainingS =
         gameHasClock() ? (int32_t)(gameRemainingMs() / 1000) : -1;
+    diagStage(DIAG_LCD);
     lcdShowGame(nodeLabel(), gameOwner(), gameCumulativeMs(TEAM_RED),
                 gameCumulativeMs(TEAM_BLUE), gameCaptureInProgress(),
                 gameCapturingTeam(), gameCaptureElapsedMs(), wifiConnected(),
                 wifiIpString(), gameRunning(), remainingS, wifiRssi());
   }
+  diagStage(DIAG_OLED);
 
   // OLED status screen (flags' only display): name, version, owner, WiFi
   // signal, server link and the game clock. Throttles itself; no-op if absent.

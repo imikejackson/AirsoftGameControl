@@ -44,8 +44,8 @@ Every node also has a power switch, a reset button, and USB-C or barrel-jack pow
 
 ## 2. Where it stands now
 
-- **Firmware** (`src/`, PlatformIO, Arduino-ESP32): `FIRMWARE_VERSION` **52** in [src/config.h](src/config.h).
-- **Server** ([server/](server/): Flask + paho-mqtt + SSE, split into the `airsoft/` package since dash v17): `DASH_VERSION` **27**.
+- **Firmware** (`src/`, PlatformIO, Arduino-ESP32): `FIRMWARE_VERSION` **53** in [src/config.h](src/config.h).
+- **Server** ([server/](server/): Flask + paho-mqtt + SSE, split into the `airsoft/` package since dash v17): `DASH_VERSION` **28**.
 - **Deployed:** 3 control points in sealed enclosures, each powered by a 5 V / 5 A supply
   with no USB access, so they're updated over WiFi (OTA) only:
   - `alpha` = Pink Hallway
@@ -56,7 +56,8 @@ Every node also has a power switch, a reset button, and USB-C or barrel-jack pow
     uses both types yet, so only one of each name is in play at a time.
   - Hostnames are `airsoft-controlpoint-<id>.local`.
   - All three run the real Field WiFi credentials (user confirmed on 2026-10-17).
-  - All three run firmware v52 (OTA at the field, 2026-12-22).
+  - All three run firmware v52 (OTA at the field, 2026-12-22). v53 (freeze watchdog) is built
+    but not deployed.
 - **Game modes that work:**
   - **Domination (score-based King of the Hill, since dash v12):** each held box earns its
     team points, with a "rubber band" catch-up so a team that falls far behind can come
@@ -305,8 +306,29 @@ Added because the user suspects charlie (then called Dark Room) drops off. It re
   `esp_reset_reason()`): `power` (power was cut or the supply dropped out completely),
   `brownout` (the supply sagged, e.g. the LED strip on a weak PSU), `crash`, `watchdog`,
   `software` (a normal restart, e.g. after OTA) or `reset pin`. Older firmware sends no cause.
+  Since firmware v53 / dash v28, a watchdog or crash restart also says where the old boot
+  froze: `froze in: <step> after <n> s` (see "Freeze watchdog" below).
 - **weak / signal ok:** the signal dropped below -75 dBm, or recovered above -70. The gap
   between the two stops a borderline box from flooding the log.
+
+**Freeze watchdog and health readings (firmware v53, dash v28):** bravo (Compound 2) has
+been found frozen many times since October: LEDs stopped, the LCD stuck on the team
+timers, offline until power-cycled. Its outages line up with the end of the field day,
+when the user says bravo and its access point are switched off together; it then fails to
+come back when power returns. Not yet explained. To catch it:
+- `src/diag.cpp` puts the loop task on the ESP32 task watchdog (`DIAG_WDT_TIMEOUT_S`, 60 s,
+  well above the ~20 s worst-case MQTT connect). A frozen loop restarts the chip, so the box
+  recovers by itself. The boot menus and OTA uploads feed it while they wait.
+- The loop records its current step (wifi, ota, mqtt, serial, buttons, menu, game, publish,
+  leds, lcd, oled) in RTC memory that survives the restart. The next boot reports it as
+  `hung_in` with `prev_up` (seconds the frozen boot ran), and the server's reboot line shows it.
+- Heartbeats also carry `heap`, `heap_min` (lowest free heap since boot), `loop_max` (slowest
+  loop pass since the last heartbeat, ms) and `wdt` (watchdog timeout, 0 if not armed). The
+  server writes them once a minute per box to `logs/health.log`.
+- A test build (`PLATFORMIO_BUILD_FLAGS=-DDIAG_TEST`) adds a `diag freeze` command on the
+  node's command topic that hangs the loop on purpose. Never ship it.
+- **Status 2026-12-22:** dash v28 is on the field server; v53 is built but not yet on any
+  box, and the watchdog hasn't been tested on hardware yet (the user deployed only the server).
 
 Retained messages, which the broker replays when the dashboard starts, never count as proof
 that a box is alive.
@@ -426,6 +448,7 @@ src/
   game_controlpoint.cpp/.h   # control point game logic
   lcd.cpp/.h                 # ST7789 scoreboard (TFT_eSPI)
   oled.cpp/.h                # optional SSD1306
+  diag.cpp/.h                # loop watchdog, freeze breadcrumb, loop timing
   leds.cpp/.h                # WS2812B strip (FastLED)
   statusled.cpp/.h           # onboard status pixel (FastLED)
 server/
@@ -728,7 +751,7 @@ tables: `server/airsoft/config.py` for the dashboard, and `src/config.h` for the
 6. **Make the field-speaker audio work on the field server.** The software (dash v18) is
    built and tested on the dev laptop. The user confirmed the server has a headphone port.
    On the server:
-   1. ~~Deploy v18 and the clips.~~ Done 2026-12-22: the field server runs dash v27 (the old
+   1. ~~Deploy v18 and the clips.~~ Done 2026-12-22: the field server runs dash v28 (the old
       single-file v16 is kept as `~/airsoft-dashboard/app.py.v16.bak`). Its log says
       `ALSA library unavailable: libasound not found`, so `sudo apt install alsa-utils`
       (which brings libasound) is needed before the speaker can play anything.

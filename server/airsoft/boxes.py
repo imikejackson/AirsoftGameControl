@@ -59,8 +59,11 @@ def on_message(client, userdata, msg):
                 if prev_up is not None and d["uptime_s"] < prev_up:
                     n["reboots"] = n.get("reboots", 0) + 1
                     why = f", cause: {d['rst']}" if d.get("rst") else ""
+                    if d.get("hung_in"):   # firmware v53+: where the old boot froze
+                        why += f", froze in: {d['hung_in']} after {d.get('prev_up', '?')} s"
                     connmon.log(n, "reboot", f"uptime {prev_up} s -> {d['uptime_s']} s{why}")
                 n["uptime_s"] = d["uptime_s"]
+                connmon.health(n, d)
             if live and isinstance(d.get("rssi"), int):
                 if d["rssi"] < connmon.CONN_WEAK_DBM and not n.get("weak"):
                     n["weak"] = True

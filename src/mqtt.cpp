@@ -10,6 +10,7 @@
 #include "config.h"
 #include "network.h"
 #include "oled.h"
+#include "diag.h"
 
 #include <WiFi.h>
 #include <PubSubClient.h>
@@ -79,6 +80,10 @@ void publishStateSnapshot() {
   doc["fw"]     = FIRMWARE_VERSION;
   doc["oled"]   = oledPresent() ? oledHeight() : 0;  // dashboard screen simulator
   doc["rst"]    = resetReasonStr();
+  if (diagHungIn()) {  // the previous boot froze and the watchdog restarted it
+    doc["hung_in"] = diagHungIn();
+    doc["prev_up"] = diagPrevUptimeS();
+  }
   String out;
   serializeJson(doc, out);
   g_client.publish(g_topicState.c_str(), out.c_str(), /*retained=*/true);
@@ -92,6 +97,14 @@ void publishHeartbeat() {
   doc["fw"]       = FIRMWARE_VERSION;
   doc["oled"]     = oledPresent() ? oledHeight() : 0;
   doc["rst"]      = resetReasonStr();
+  if (diagHungIn()) {
+    doc["hung_in"] = diagHungIn();
+    doc["prev_up"] = diagPrevUptimeS();
+  }
+  doc["heap"]     = ESP.getFreeHeap();      // bytes free now
+  doc["heap_min"] = ESP.getMinFreeHeap();   // lowest since boot (leak check)
+  doc["loop_max"] = diagTakeLoopMaxMs();    // slowest loop pass since last beat
+  doc["wdt"]      = diagArmed() ? DIAG_WDT_TIMEOUT_S : 0;
   String out;
   serializeJson(doc, out);
   g_client.publish(g_topicHeartbeat.c_str(), out.c_str());

@@ -14,7 +14,7 @@
 // Simple monotonic integer. Increment by 1 on EVERY firmware change. Shown on
 // the e-paper so you can confirm which build a node is running — especially
 // useful for spotting whether an OTA push actually took.
-#define FIRMWARE_VERSION 52
+#define FIRMWARE_VERSION 53
 
 // ---------------------------------------------------------------------------
 // Node type selection
@@ -117,6 +117,11 @@
 #define DEFAULT_MQTT_PORT 1883
 
 #define MQTT_HEARTBEAT_INTERVAL_MS  12000UL  // alive signal cadence (10-15s)
+// If loop() doesn't come back around for this long, the task watchdog restarts
+// the chip (see diag.h). Every normal pass takes milliseconds; the slowest
+// legitimate step is an MQTT connect attempt to an unreachable broker (DNS +
+// TCP + the 15 s CONNACK wait, ~20 s worst case), so leave plenty of margin.
+#define DIAG_WDT_TIMEOUT_S          60
 #define MQTT_RETRY_INTERVAL_MS       3000UL  // initial reconnect backoff
 #define MQTT_RETRY_INTERVAL_MAX_MS  30000UL  // cap on reconnect backoff
 #define MQTT_BUFFER_SIZE              512     // PubSubClient packet buffer (bytes)

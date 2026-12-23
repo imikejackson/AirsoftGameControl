@@ -2,6 +2,7 @@
 // ota.cpp — ArduinoOTA wrapper.
 //
 #include "ota.h"
+#include "diag.h"
 #include "config.h"
 #include "network.h"
 #include "secrets.h"
@@ -32,6 +33,7 @@ void otaSetup() {
   });
   ArduinoOTA.onProgress([](unsigned int progress, unsigned int total) {
     Serial.printf("[ota] %u%%\r", (progress * 100) / total);
+    diagFeed();  // the upload runs inside one otaLoop() call
   });
   ArduinoOTA.onError([](ota_error_t error) {
     g_inProgress = false;
