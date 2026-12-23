@@ -157,9 +157,12 @@ void ledsShow(Team owner, bool capturing, Team capturingTeam,
     }
   } else {
     // Neutral (no owner), a breathing glow: WHITE while idle between rounds,
-    // GREEN once the round is live and the point is up for grabs.
+    // YELLOW once the round is live and the point is up for grabs (green is the
+    // King of the Hill Contractor's color). Green is scaled to 3/4 because the
+    // WS2812's green die is much brighter: equal red and green reads lime.
     const uint8_t b = beatsin8(20, 30, 140);
-    fill_solid(g_leds, NUM_LEDS, running ? CRGB(0, b, 0) : CRGB(b, b, b));
+    fill_solid(g_leds, NUM_LEDS,
+               running ? CRGB(b, (uint8_t)(b * 3 / 4), 0) : CRGB(b, b, b));
   }
   FastLED.show();
 }

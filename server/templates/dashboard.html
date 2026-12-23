@@ -139,9 +139,10 @@
   #results .scroll { flex:0 1 auto; }
   #results .plist { flex:1 1 120px; display:flex; flex-direction:column; gap:4px; margin-top:6px; }
   #results .plist .pt { padding:5px 8px; border-radius:6px; font-size:15px; font-weight:700;
-        color:#fff; background:#4a525e; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        color:#1a1a1a; background:#e0b400; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #results .plist .pt.red { background:#c0212e; } #results .plist .pt.blue { background:#1f4fd0; }
-  #results .plist .pt.green { background:#1f8a3b; }  /* Contractor; gray = neutral */
+  #results .plist .pt.red, #results .plist .pt.blue, #results .plist .pt.green { color:#fff; }
+  #results .plist .pt.green { background:#1f8a3b; }  /* Contractor; yellow = neutral */
   #results .plist .pt.off { opacity:.45; }
   #results .plist .pt.off::after { content:" (offline)"; font-weight:400; font-size:12px; }
   /* Count modes (King of the Hill): the score IS the points held; no rate or time. */
@@ -469,7 +470,7 @@ function renderResults(){
     q('.r-red .nn').textContent = redN;        q('.r-blue .nn').textContent = blueN;
     q('.r-red .tt').textContent = fmt(redT);   q('.r-blue .tt').textContent = fmt(blueT);
   }
-  // Points in play, colored by owner (gray = neutral, green = Contractor);
+  // Points in play, colored like the strips (yellow = neutral, green = Contractor);
   // offline ones dimmed.
   const active = game.active || ALL_TYPES;
   const pts = Object.values(nodes).filter(n => active.includes(n.data.type))

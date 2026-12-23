@@ -44,8 +44,8 @@ Every node also has a power switch, a reset button, and USB-C or barrel-jack pow
 
 ## 2. Where it stands now
 
-- **Firmware** (`src/`, PlatformIO, Arduino-ESP32): `FIRMWARE_VERSION` **54** in [src/config.h](src/config.h).
-- **Server** ([server/](server/): Flask + paho-mqtt + SSE, split into the `airsoft/` package since dash v17): `DASH_VERSION` **29**.
+- **Firmware** (`src/`, PlatformIO, Arduino-ESP32): `FIRMWARE_VERSION` **55** in [src/config.h](src/config.h).
+- **Server** ([server/](server/): Flask + paho-mqtt + SSE, split into the `airsoft/` package since dash v17): `DASH_VERSION` **30**.
 - **Deployed:** 3 control points in sealed enclosures, each powered by a 5 V / 5 A supply
   with no USB access, so they're updated over WiFi (OTA) only:
   - `alpha` = Pink Hallway
@@ -89,10 +89,10 @@ Every node also has a power switch, a reset button, and USB-C or barrel-jack pow
       King of the Hill (Random) gets it by subclassing. Not offered in Domination (user
       choice).
     - Flags show a green chase and "CONTRACTOR" on the OLED; the dashboard adds a
-      Contractor score row and green tiles. The score panel's point list now shows
-      neutral points gray (was green) so green means Contractor.
-    - **Open:** the strip shows green for a neutral flag in a running game too, which
-      clashes with Contractor green. The user wants to settle that next.
+      Contractor score row and green tiles.
+    - Green used to mean "neutral, game running" on the strips. The user picked
+      **yellow** for that instead (firmware v55, every node type), and the score panel's
+      point list shows neutral points yellow to match (dash v30).
 - **Score panel point list (dash v24):** in any scored mode, the score panel lists every
   point in play down its right side, colored red, blue or green (neutral), so a phone sees
   who holds what without scrolling to the tiles. The user asked for a tight 6 px margin
@@ -427,7 +427,7 @@ don't wake it.
 |---|---|
 | Boot | Self-test sweep: red, then green, then blue |
 | Neutral, game stopped | White, breathing |
-| Neutral, game running | Green |
+| Neutral, game running | Yellow, breathing (was green until v55; green is now the Contractor) |
 | Being captured | Progress fill in the capturing team's color |
 | Held | Comet-train chase in the owner's color |
 | Paused or game over | Static, dim team color |
