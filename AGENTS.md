@@ -56,8 +56,7 @@ Every node also has a power switch, a reset button, and USB-C or barrel-jack pow
     uses both types yet, so only one of each name is in play at a time.
   - Hostnames are `airsoft-controlpoint-<id>.local`.
   - All three run the real Field WiFi credentials (user confirmed on 2026-10-17).
-  - All three run firmware v52 (OTA at the field, 2026-12-22). v53 (freeze watchdog) is built
-    but not deployed.
+  - alpha and charlie run firmware v52 and bravo runs v53 (OTA at the field, 2026-12-22).
 - **Game modes that work:**
   - **Domination (score-based King of the Hill, since dash v12):** each held box earns its
     team points, with a "rubber band" catch-up so a team that falls far behind can come
@@ -327,8 +326,9 @@ come back when power returns. Not yet explained. To catch it:
   server writes them once a minute per box to `logs/health.log`.
 - A test build (`PLATFORMIO_BUILD_FLAGS=-DDIAG_TEST`) adds a `diag freeze` command on the
   node's command topic that hangs the loop on purpose. Never ship it.
-- **Status 2026-12-22:** dash v28 is on the field server; v53 is built but not yet on any
-  box, and the watchdog hasn't been tested on hardware yet (the user deployed only the server).
+- **Status 2026-12-22:** dash v28 is on the field server, and **bravo runs v53** (heartbeat
+  shows `wdt` 60, ~230 KB free heap, normal loop passes ~13 ms). alpha and charlie stay on
+  v52. The watchdog restart itself hasn't been tested on hardware yet.
 
 Retained messages, which the broker replays when the dashboard starts, never count as proof
 that a box is alive.
