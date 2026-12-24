@@ -628,6 +628,15 @@ control-point logic (instant capture, per-team timers) under the flag type; the 
 decides what counts. King of the Hill (Classic) is built; **King of the Hill (Random)**
 is planned. The OLED is auto-detected (confirmed working on Great Wall).
 
+**Flag assembly (2026-12-23):** all five flags have their red and blue buttons wired and a
+power switch on each box, and all run firmware v55. The LED strips were unplugged that
+evening to be fed through clear PVC tubing for protection. Delta's original 5 V brick is
+faulty: after the user swapped bricks between Delta and Great Wall, the "power" resets
+followed the brick to Great Wall (9 drops in 6 hours, 6 minutes to 2 hours apart, nobody
+touching it), and Delta had none. Don't put that brick in a control point. Power
+switching now also logs as `cause: power`, so for these flags read power resets alongside
+when the user was working on them.
+
 Node IDs can't contain spaces, because they go into hostnames and MQTT topics. A name with
 spaces gets a lowercase ID with no spaces, and the display name goes in the `NODE_LABELS`
 tables: `server/airsoft/config.py` for the dashboard, and `src/config.h` for the box LCD.
