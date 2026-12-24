@@ -158,7 +158,8 @@ void oledForceRepaint() {
 }
 
 void oledShowStatus(const String &nodeName, Team owner, bool wifiUp, int rssi,
-                    bool serverUp, bool running, int32_t remainingS) {
+                    bool serverUp, bool running, int32_t remainingS,
+                    const char *banner) {
   if (!g_present) return;
   if (!g_dirty && (millis() - g_lastDraw) < OLED_REFRESH_MS) return;
   g_lastDraw = millis();
@@ -176,7 +177,7 @@ void oledShowStatus(const String &nodeName, Team owner, bool wifiUp, int rssi,
     drawRight(8, srv);
     // Blue area: the owner, big, then the game clock. Size 3 fits 7 letters;
     // "CONTRACTOR" drops to size 2, centered on the same band.
-    const char *who = ownerLabel(owner);
+    const char *who = banner ? banner : ownerLabel(owner);
     if (strlen(who) <= 7) drawCentered(26, who, 3);
     else                  drawCentered(30, who, 2);
     String clock;
@@ -187,7 +188,7 @@ void oledShowStatus(const String &nodeName, Team owner, bool wifiUp, int rssi,
     drawCentered(56, clock, 1);
   } else {
     // 128x32: header, owner, then WiFi + server link along the bottom.
-    drawCentered(9, ownerLabel(owner), 2);
+    drawCentered(9, banner ? banner : ownerLabel(owner), 2);
     drawAt(0, 24, wifiUp ? "WiFi " + String(rssi) : String("WiFi --"), 1);
     drawRight(24, srv);
   }

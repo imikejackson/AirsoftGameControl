@@ -32,3 +32,13 @@ void ledsShowLocked(bool detonated);
 // Rush active-bomb look: a progress fill (pct 0-100) toward detonation in the
 // attacking team's color over a dim base. Call every loop on the active box.
 void ledsShowArm(uint8_t pct, Team attacker);
+
+// King of the Hill (Hardpoint) looks, for a flag that isn't the live hardpoint:
+//   ledsShowNext()      the next hardpoint, in its warning window: the neutral
+//                       in-game yellow, blinking (~1 Hz).
+//   ledsShowWon(team)   a finished hardpoint: the winner's color, static and dim
+//                       (no chase, so it never looks like the live flag); a dim
+//                       static white when nobody held it.
+// Call every loop while the flag has that role.
+void ledsShowNext();
+void ledsShowWon(Team winner);

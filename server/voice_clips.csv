@@ -38,3 +38,17 @@ rush_win_defenders_red,Red defenders win.,Rush ends: Red defended successfully,p
 rush_win_defenders_blue,Blue defenders win.,Rush ends: Blue defended successfully,planned
 audio_enabled,Audio enabled.,A referee turns on audio on their phone,browser
 speaker_test,Speaker test. Field audio is working.,The referee presses Test on the field speaker,speaker
+hp_live_armory,Hardpoint: Armory is live.,Hardpoint: Armory becomes the live hardpoint,both
+hp_live_compound2,Hardpoint: Compound 2 is live.,Hardpoint: Compound 2 becomes the live hardpoint,both
+hp_live_compound3,Hardpoint: Compound 3 is live.,Hardpoint: Compound 3 becomes the live hardpoint,both
+hp_live_delta,Hardpoint: Delta is live.,Hardpoint: Delta becomes the live hardpoint,both
+hp_live_greatwall,Hardpoint: Great Wall is live.,Hardpoint: Great Wall becomes the live hardpoint,both
+hp_next_armory,Hardpoint moves to Armory in 15 seconds.,Hardpoint: Armory is next (15 s warning),both
+hp_next_compound2,Hardpoint moves to Compound 2 in 15 seconds.,Hardpoint: Compound 2 is next (15 s warning),both
+hp_next_compound3,Hardpoint moves to Compound 3 in 15 seconds.,Hardpoint: Compound 3 is next (15 s warning),both
+hp_next_delta,Hardpoint moves to Delta in 15 seconds.,Hardpoint: Delta is next (15 s warning),both
+hp_next_greatwall,Hardpoint moves to Great Wall in 15 seconds.,Hardpoint: Great Wall is next (15 s warning),both
+hp_won_red,Red takes the hardpoint.,Hardpoint: a hardpoint ends held by Red,both
+hp_won_blue,Blue takes the hardpoint.,Hardpoint: a hardpoint ends held by Blue,both
+hp_won_green,The Contractor takes the hardpoint.,Hardpoint: a hardpoint ends held by the Contractor,both
+hp_won_none,Nobody held the hardpoint.,Hardpoint: a hardpoint ends neutral,both

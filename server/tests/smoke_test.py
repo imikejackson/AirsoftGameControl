@@ -10,7 +10,7 @@ Run it before and after server changes; every check should pass both times.
                                       [--full]
 
 --full adds the slow checks (a 30 s "silent" drop). Uses fake box ids "zt1" and
-"zt2", fake flags "zf1" to "zf3", plus "alpha" for Rush (whose bomb order is fixed), so run it against a
+"zt2", fake flags "zf1" to "zf3", "zc1" to "zc3" and "zh1"/"zh2", plus "alpha" for Rush (whose bomb order is fixed), so run it against a
 bench broker, NEVER the field server during a game. Restart the dashboard
 afterwards to clear the fake tiles.
 """
@@ -108,7 +108,8 @@ retained = {}
 mq = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
 mq.on_message = lambda c, u, m: retained.__setitem__(m.topic, m.payload.decode())
 mq.connect(args.broker, 1883, 30)
-mq.subscribe([("airsoft/game/state", 0), ("airsoft/controlpoint/+/rush", 0)])
+mq.subscribe([("airsoft/game/state", 0), ("airsoft/controlpoint/+/rush", 0),
+              ("airsoft/flag/+/rush", 0), ("airsoft/flag/+/command", 0)])
 mq.loop_start()
 
 
@@ -275,6 +276,50 @@ gs = json.loads(retained.get("airsoft/game/state", "{}"))
 check("switch off reaches the flags", gs.get("contractor") is False, gs)
 check("final count keeps contractor flags", game()["score"].get("green") == 2, game()["score"])
 for nid in ("zc1", "zc2", "zc3"):
+    flag(nid, "status", "offline")
+cmd({"scope": "game", "action": "setmode", "mode": "domination"})
+
+print("king of the hill: hardpoint (about 45 s)")
+check("switch to Hardpoint", cmd({"scope": "game", "action": "setmode", "mode": "koth_hardpoint"})[0] == 200)
+check("bad plan rejected", cmd({"scope": "game", "action": "sethpplan", "plan": [{"id": "a b"}]})[0] == 400)
+plan = [{"id": "zh1", "s": 20}, {"id": "zh2", "s": 20}]
+check("plan accepted", cmd({"scope": "game", "action": "sethpplan", "plan": plan})[0] == 200)
+time.sleep(0.6)
+check("plan published", game().get("hp_plan") == plan, game().get("hp_plan"))
+for nid in ("zh1", "zh2"):
+    flag(nid, "status", "online")
+cmd({"scope": "game", "action": "start", "minutes": 15})
+t0 = time.time()
+time.sleep(1)
+flag("zh1", "state", {"owner": "red", "red_s": 0, "blue_s": 0})
+time.sleep(1)
+g = game()
+check("game length is the plan total", g["duration_s"] == 40, g["duration_s"])
+check("first flag live", retained.get("airsoft/flag/zh1/rush") == "live", retained.get("airsoft/flag/zh1/rush"))
+check("second flag pending", retained.get("airsoft/flag/zh2/rush") == "pending", retained.get("airsoft/flag/zh2/rush"))
+check("plan locked while running", cmd({"scope": "game", "action": "sethpplan", "plan": plan})[0] == 409)
+time.sleep(max(0, t0 + 7 - time.time()))
+check("second flag warned (next) 15 s ahead", retained.get("airsoft/flag/zh2/rush") == "next",
+      retained.get("airsoft/flag/zh2/rush"))
+retained.pop("airsoft/flag/zh2/command", None)
+time.sleep(max(0, t0 + 21.5 - time.time()))
+g = game()
+check("first hardpoint won by red", g["hp"]["results"][0] == "red", g.get("hp"))
+check("first flag shows hold:red", retained.get("airsoft/flag/zh1/rush") == "hold:red",
+      retained.get("airsoft/flag/zh1/rush"))
+check("second flag live", retained.get("airsoft/flag/zh2/rush") == "live")
+check("second flag reset to neutral", retained.get("airsoft/flag/zh2/command") == "reset",
+      retained.get("airsoft/flag/zh2/command"))
+flag("zh2", "state", {"owner": "blue", "red_s": 0, "blue_s": 0})
+flag("zh1", "state", {"owner": "blue", "red_s": 0, "blue_s": 0})   # finished: must not count
+time.sleep(max(0, t0 + 42 - time.time()))
+g = game()
+check("round ended after the last hardpoint", not g["running"] and g["remaining_s"] == 0)
+check("results red then blue", g["hp"]["results"] == ["red", "blue"], g["hp"]["results"])
+check("score 1 to 1", g["score"]["red"] == 1 and g["score"]["blue"] == 1, g["score"])
+check("roles off after the round", retained.get("airsoft/flag/zh1/rush") == "off"
+      and retained.get("airsoft/flag/zh2/rush") == "off")
+for nid in ("zh1", "zh2"):
     flag(nid, "status", "offline")
 cmd({"scope": "game", "action": "setmode", "mode": "domination"})
 

@@ -40,7 +40,11 @@ static bool g_modeUsesMe = true;   // from airsoft/game/state "active"
 static bool g_standby    = false;
 static unsigned long g_bothHeldSince  = 0;   // when both buttons became held (0 = no)
 
-// Rush role for this box, from the retained airsoft/<type>/<id>/rush topic:
+// Server-assigned role for this node, from the retained airsoft/<type>/<id>/rush
+// topic (named for Rush, which came first; King of the Hill Hardpoint uses it
+// for flags too). Hardpoint roles: "live" (the current hardpoint: plays
+// normally), "next" (locked, blinking warning), "hold:<red|blue|green|none>"
+// (finished: locked, shows the winner). Rush roles:
 // "off" (not in Rush) | "pending" (locked, standby) | "active" (this bomb is
 // live) | "detonated" (locked, blown). pending/detonated lock out the buttons.
 static String g_rushStatus = "off";
@@ -373,8 +377,35 @@ static void handleConfigCombo() {
   }
 }
 
+// Roles that lock the buttons: Rush pending/detonated, Hardpoint next/hold.
+static bool roleLocked() {
+  return g_rushStatus == "pending" || g_rushStatus == "detonated" ||
+         g_rushStatus == "next" || g_rushStatus.startsWith("hold:");
+}
+
+// Hardpoint "hold:<team>" -> that team (TEAM_NONE for "hold:none").
+static Team roleHeldTeam() {
+  const String t = g_rushStatus.substring(5);
+  return t == "red" ? TEAM_RED : t == "blue" ? TEAM_BLUE
+       : t == "green" ? TEAM_GREEN : TEAM_NONE;
+}
+
+// Big word for the OLED while a role locks the flag (nullptr = show the owner).
+static const char *roleBanner() {
+  if (g_rushStatus == "pending") return "STANDBY";
+  if (g_rushStatus == "next") return "NEXT UP";
+  if (g_rushStatus == "detonated") return "DETONATED";
+  if (!g_rushStatus.startsWith("hold:")) return nullptr;
+  switch (roleHeldTeam()) {
+    case TEAM_RED:   return "RED WON";
+    case TEAM_BLUE:  return "BLUE WON";
+    case TEAM_GREEN: return "CONTRACTOR";
+    default:         return "NO WINNER";
+  }
+}
+
 // Enter/leave standby on the edge, and apply the button lock every loop (Rush
-// standby/detonated boxes are locked too).
+// standby/detonated boxes and Hardpoint next/finished flags are locked too).
 static void updateStandby() {
   const bool standby = !g_standalone && !g_modeUsesMe;
   if (standby != g_standby) {
@@ -384,7 +415,7 @@ static void updateStandby() {
     Serial.printf("[mode] %s\n", standby ? "not used in this game mode -> standby"
                                          : "back in play");
   }
-  gameSetLocked(g_standby || g_rushStatus == "pending" || g_rushStatus == "detonated");
+  gameSetLocked(g_standby || roleLocked());
 }
 
 // Blank the displays + run the rainbow chase after idle; wake on activity.
@@ -524,22 +555,29 @@ void loop() {
   diagStage(DIAG_LEDS);
   updateSleep();  // blank displays + rainbow after idle; wake on activity
 
-  const bool locked = (g_rushStatus == "pending" || g_rushStatus == "detonated");
   if (g_asleep) {
     ledsRainbow();  // sleep animation; displays stay blanked
-  } else if (locked) {
-    // Rush: this box is disabled — standby (pending) or blown (detonated).
-    const bool det = (g_rushStatus == "detonated");
+  } else if (roleLocked()) {
+    // Disabled by its role: Rush standby (pending) or blown (detonated), or a
+    // Hardpoint flag that's next up (warning) or finished (shows the winner).
+    const bool det  = (g_rushStatus == "detonated");
+    const bool next = (g_rushStatus == "next");
+    const bool won  = g_rushStatus.startsWith("hold:");
     if (det) {
       // Detonated: the attackers took it — run the normal comet chase in their
       // color (a "captured" look) until the round ends.
       ledsShow(g_rushAttacker, /*capturing=*/false, TEAM_NONE, 0, /*running=*/true);
+    } else if (next) {
+      ledsShowNext();             // blinking yellow: about to go live
+    } else if (won) {
+      ledsShowWon(roleHeldTeam());  // static dim winner color
     } else {
-      ledsShowLocked(false);  // pending: amber standby
+      ledsShowLocked(false);      // pending: standby breathing
     }
     diagStage(DIAG_LCD);
-    lcdShowBanner(nodeLabel(), det ? "DETONATED" : "STAND BY",
-                  det ? "bomb down" : "not your turn",
+    lcdShowBanner(nodeLabel(), roleBanner(),
+                  det ? "bomb down" : next ? "get ready"
+                      : won ? "hardpoint over" : "not your turn",
                   det ? COL_RED : COL_AMBER);
   } else if (g_rushStatus == "active") {
     // Rush: this is the live bomb — show only the attacker's arm progress.
@@ -574,7 +612,8 @@ void loop() {
   if (!g_asleep)
     oledShowStatus(nodeLabel(), gameOwner(), wifiConnected(), wifiRssi(),
                    mqttConnected(), gameRunning(),
-                   gameHasClock() ? (int32_t)(gameRemainingMs() / 1000) : -1);
+                   gameHasClock() ? (int32_t)(gameRemainingMs() / 1000) : -1,
+                   roleBanner());
 
   // Lightweight heartbeat to Serial so we can confirm the loop is alive and
   // watch connection state without blocking. Non-blocking millis() timer.

@@ -92,11 +92,12 @@ def owners(node_type):
 
 
 from .domination import Domination  # noqa: E402
+from .hardpoint import KothHardpoint  # noqa: E402
 from .koth import KothClassic       # noqa: E402
 from .rush import Rush              # noqa: E402
 from .timer import Timer            # noqa: E402
 
-ALL = [Domination(), Rush(), KothClassic(), Timer()]   # menu order
+ALL = [Domination(), Rush(), KothClassic(), KothHardpoint(), Timer()]   # menu order
 BY_NAME = {m.name: m for m in ALL}
 
 

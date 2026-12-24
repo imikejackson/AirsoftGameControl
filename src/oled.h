@@ -37,8 +37,11 @@ bool handleOledCommand(const String &line);
 // Live status screen. Cheap to call every loop: no-ops without a panel and
 // throttles itself to OLED_REFRESH_MS. `rssi` is only shown when `wifiUp`.
 // `remainingS` < 0 means no game clock (shown on the 128x64 panel only).
+// `banner`, when set, replaces the owner word (e.g. "STANDBY", "NEXT UP",
+// "RED WON" for a King of the Hill Hardpoint flag that isn't live).
 void oledShowStatus(const String &nodeName, Team owner, bool wifiUp, int rssi,
-                    bool serverUp, bool running, int32_t remainingS);
+                    bool serverUp, bool running, int32_t remainingS,
+                    const char *banner = nullptr);
 
 // Boot / config menu: `title`, a one-line `hint` (e.g. "Red=next Blue=OK"),
 // the rows in `labels` with `sel` highlighted (inverted), and an auto-select

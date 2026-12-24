@@ -44,8 +44,8 @@ Every node also has a power switch, a reset button, and USB-C or barrel-jack pow
 
 ## 2. Where it stands now
 
-- **Firmware** (`src/`, PlatformIO, Arduino-ESP32): `FIRMWARE_VERSION` **55** in [src/config.h](src/config.h).
-- **Server** ([server/](server/): Flask + paho-mqtt + SSE, split into the `airsoft/` package since dash v17): `DASH_VERSION` **30**.
+- **Firmware** (`src/`, PlatformIO, Arduino-ESP32): `FIRMWARE_VERSION` **56** in [src/config.h](src/config.h).
+- **Server** ([server/](server/): Flask + paho-mqtt + SSE, split into the `airsoft/` package since dash v17): `DASH_VERSION` **31**.
 - **Deployed:** 3 control points in sealed enclosures, each powered by a 5 V / 5 A supply
   with no USB access, so they're updated over WiFi (OTA) only:
   - `alpha` = Pink Hallway
@@ -93,6 +93,34 @@ Every node also has a power switch, a reset button, and USB-C or barrel-jack pow
     - Green used to mean "neutral, game running" on the strips. The user picked
       **yellow** for that instead (firmware v55, every node type), and the score panel's
       point list shows neutral points yellow to match (dash v30).
+- **King of the Hill (Hardpoint) (firmware v56, dash v31):** the user asked for it on
+  2026-12-23. Flags only, one live flag at a time (`airsoft/modes/hardpoint.py`,
+  subclass of `KothBase`, so it offers the Contractor too).
+  - **The plan:** the referee sets an ordered list of flags, each with its own time, in the
+    "Hardpoint order" editor on `/ref` (add, remove, reorder, minutes per row; locked while a
+    Hardpoint round runs). A flag may appear more than once. The plan persists in
+    `state/settings.json`; with none saved, the first known flags are used at 3 min each.
+  - **The game length is the plan's total** (the user's games are 15 minutes, e.g. 5 flags
+    x 3 min), so Start ignores the minutes box in this mode and the box shows the total.
+  - Each flag is live for its time, then **whoever holds it at that moment wins it** (no one
+    if neutral). The next flag goes live and is reset to neutral. The side that won the
+    most hardpoints wins the game (same three-way `winner()` as Classic).
+  - Slots are timed from the game clock, so pausing pauses the hardpoint.
+  - **Flag roles** go out on the retained per-node role topic `airsoft/flag/<id>/rush`
+    (named for Rush, which used it first): `live` (plays normally), `next` (last 15 s
+    before it goes live, `HP_WARN_S`: locked, strip blinks yellow, OLED "NEXT UP"),
+    `hold:<red|blue|green|none>` (finished: locked, static dim winner color, OLED
+    "RED WON" / "BLUE WON" / "CONTRACTOR" / "NO WINNER"), `pending` (not played yet, or
+    not in the plan: locked, standby breathing, OLED "STANDBY"), `off` (no round). The user
+    picked "won flags keep their color" so the field shows the score; static, so a won
+    flag never looks like the live one with its chase.
+  - Dashboard: a Hardpoint panel for everyone (each slot's flag, time and result; the live
+    one's countdown and owner; "Next: X in m:ss"), the flag tiles show their role, and the
+    score panel counts hardpoints won. Announcements on phones and the field speaker:
+    "Hardpoint: X is live", "Hardpoint moves to X in 15 seconds", "Red takes the
+    hardpoint" (clips `hp_live_<id>`, `hp_next_<id>`, `hp_won_<side>` in voice_clips.csv;
+    a new flag needs its two clips generated).
+  - Smoke-tested on the bench (2026-12-23); not yet played on the field.
 - **Score panel point list (dash v24):** in any scored mode, the score panel lists every
   point in play down its right side, colored red, blue or green (neutral), so a phone sees
   who holds what without scrolling to the tiles. The user asked for a tight 6 px margin
@@ -486,6 +514,8 @@ server/
     modes/                   # one module per game mode, all subclasses of modes.Mode
       domination.py          #   score-based King of the Hill + catch-up
       rush.py                #   sequential bomb arming
+      koth.py                #   King of the Hill base (flag count, Contractor) + Classic
+      hardpoint.py           #   King of the Hill (Hardpoint): one live flag at a time
   templates/                 # dashboard.html (player + referee), login.html
   tests/smoke_test.py        # end-to-end test against a running bench server
   deploy.sh                  # server install script
@@ -625,11 +655,11 @@ uses the hostname `airsoft-flag-<id>`, and has `NUM_LEDS` = 150. Domination only
 `controlpoint` boxes, so flags never count as capture points. Flags stand by (rainbow)
 in Domination, Rush and Timer, and play in King of the Hill. In play they still run the
 control-point logic (instant capture, per-team timers) under the flag type; the server
-decides what counts. King of the Hill (Classic) is built; **King of the Hill (Random)**
-is planned. The OLED is auto-detected (confirmed working on Great Wall).
+decides what counts. King of the Hill (Classic) and (Hardpoint) are built; **King of the
+Hill (Random)** is planned. The OLED is auto-detected (confirmed working on Great Wall).
 
 **Flag assembly (2026-12-23):** all five flags have their red and blue buttons wired and a
-power switch on each box, and all run firmware v55. The LED strips were unplugged that
+power switch on each box, and all run firmware v56 (Hardpoint looks, OTA 2026-12-23). The LED strips were unplugged that
 evening to be fed through clear PVC tubing for protection. Delta's original 5 V brick is
 faulty: after the user swapped bricks between Delta and Great Wall, the "power" resets
 followed the brick to Great Wall (7 drops from 12:24 to 16:51, 6 minutes to 2 hours apart, nobody
@@ -768,7 +798,7 @@ tables: `server/airsoft/config.py` for the dashboard, and `src/config.h` for the
 2. **Flag and referee node types** (`game_flag.cpp`, `game_referee.cpp`), layered on the
    shared base (§1, §4).
 3. **Flag modes:** King of the Hill (Random) (named by the user 2026-12-15; rules not yet
-   discussed; Classic is built), then Capture-All-Flags and Classic CTF. A flag OLED screen
+   discussed; Classic and Hardpoint are built), then Capture-All-Flags and Classic CTF. A flag OLED screen
    for these modes isn't designed yet.
 4. **MQTT `set_wifi` command plus a dashboard control,** for re-pointing sealed boxes. The
    serial `wifi <ssid> <pass>` command already exists in network.cpp, but it needs a USB

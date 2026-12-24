@@ -110,6 +110,28 @@ void ledsShowArm(uint8_t pct, Team attacker) {
   FastLED.show();
 }
 
+// Neutral-in-game yellow (green at 3/4: the WS2812 green die is much brighter).
+static CRGB yellow(uint8_t b) { return CRGB(b, (uint8_t)(b * 3 / 4), 0); }
+
+void ledsShowNext() {
+  if ((millis() - g_lastFrame) < FRAME_MS) return;
+  g_lastFrame = millis();
+  const bool on = (millis() / 500) % 2;   // 0.5 s on, 0.5 s off
+  fill_solid(g_leds, NUM_LEDS, on ? yellow(140) : CRGB::Black);
+  g_status[0] = on ? yellow(60) : CRGB::Black;
+  FastLED.show();
+}
+
+void ledsShowWon(Team winner) {
+  if ((millis() - g_lastFrame) < FRAME_MS) return;
+  g_lastFrame = millis();
+  CRGB c = (winner == TEAM_NONE) ? CRGB(25, 25, 25) : teamColor(winner);
+  if (winner != TEAM_NONE) c.nscale8_video(70);   // same dim as "game over"
+  fill_solid(g_leds, NUM_LEDS, c);
+  g_status[0] = CRGB::Black;
+  FastLED.show();
+}
+
 void ledsShow(Team owner, bool capturing, Team capturingTeam,
               uint32_t captureElapsedMs, bool running) {
   if ((millis() - g_lastFrame) < FRAME_MS) return;
@@ -161,8 +183,7 @@ void ledsShow(Team owner, bool capturing, Team capturingTeam,
     // King of the Hill Contractor's color). Green is scaled to 3/4 because the
     // WS2812's green die is much brighter: equal red and green reads lime.
     const uint8_t b = beatsin8(20, 30, 140);
-    fill_solid(g_leds, NUM_LEDS,
-               running ? CRGB(b, (uint8_t)(b * 3 / 4), 0) : CRGB(b, b, b));
+    fill_solid(g_leds, NUM_LEDS, running ? yellow(b) : CRGB(b, b, b));
   }
   FastLED.show();
 }

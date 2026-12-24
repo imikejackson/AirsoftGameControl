@@ -38,6 +38,8 @@ class KothBase(Mode):
         game.setdefault("contractor", False)
 
     def on_reset_all(self, game):
+        if game["mode"] != self.name:     # "koth" is shared by the KotH modes
+            return
         game["koth"] = {"red": 0, "blue": 0, "green": 0,
                         "neutral": len(owners("flag"))}
 

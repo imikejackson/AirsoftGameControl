@@ -175,6 +175,41 @@
   .bomb .def { font-size:13px; color:#ffcf5c; margin-top:4px; min-height:15px;
         font-variant-numeric:tabular-nums; }
   .bomb.active { border-color:#ffcf5c55; } .bomb.done { border-color:#7a1d24; opacity:.9; }
+  /* King of the Hill (Hardpoint): the referee's plan editor and the live panel. */
+  #hpctl { display:none; flex-direction:column; align-items:flex-start; gap:6px; width:100%; }
+  #hpctl .hphead { font-size:14px; color:#cdd3da; font-weight:700; }
+  #hpctl .hphead .hptotal { font-weight:400; color:#7d8794; margin-left:8px; }
+  #hpctl .hprow { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  #hpctl .hprow .num { min-width:22px; text-align:right; color:#7d8794; font-weight:700; }
+  #hpctl input.hpmin { width:74px; font:inherit; font-size:16px; text-align:center; min-height:46px;
+        background:#0d0f12; color:#e8e8e8; border:1px solid #3a414c; border-radius:9px; padding:8px; }
+  #hpctl button.btn { padding:10px 14px; }
+  #hpctl .hplock { font-size:13px; color:#ffcf5c; }
+  #hppanel { display:none; margin:14px 18px 0; padding:16px 20px; border-radius:12px;
+        background:#15181d; border:1px solid #3a414c; }
+  #hppanel .hptop { display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; margin-bottom:12px; }
+  #hppanel .phase { font-size:13px; letter-spacing:.16em; font-weight:800; color:#ffcf5c; }
+  #hppanel .nexttxt { font-size:15px; font-weight:700; color:#e8e8e8; }
+  #hppanel .nexttxt.warn { color:#ffcf5c; }
+  .hpslots { display:grid; gap:10px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .hpslot { background:#12151a; border:1px solid #262b33; border-radius:10px; padding:10px 12px; }
+  .hpslot .sh { display:flex; align-items:baseline; gap:6px; }
+  .hpslot .sn { font-size:16px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .hpslot .st { font-size:12px; color:#7d8794; margin-left:auto; font-variant-numeric:tabular-nums; }
+  .hpslot .ss { font-size:12px; letter-spacing:.12em; font-weight:800; text-transform:uppercase;
+        margin-top:4px; color:#7d8794; }
+  .hpslot .sl { font-size:28px; font-weight:700; font-variant-numeric:tabular-nums; margin-top:2px; }
+  .hpslot .so { font-size:13px; color:#cdd3da; }
+  .hpslot.live { border:2px solid #ffcf5c; } .hpslot.live .ss { color:#ffcf5c; }
+  .hpslot.next .ss { color:#ffcf5c; }
+  .hpslot.won-red { background:#c0212e; border-color:#c0212e; }
+  .hpslot.won-blue { background:#1f4fd0; border-color:#1f4fd0; }
+  .hpslot.won-green { background:#1f8a3b; border-color:#1f8a3b; }
+  .hpslot.won-red .ss, .hpslot.won-blue .ss, .hpslot.won-green .ss,
+  .hpslot.won-red .st, .hpslot.won-blue .st, .hpslot.won-green .st { color:#fff; }
+  .hpslot.won-none { opacity:.7; }
+  .tile.hplive { border:2px solid #ffcf5c; }
+  .thead .type.role { color:#ffcf5c; font-weight:800; }
 </style>
 </head>
 <body class="{{ 'ref' if ref else 'player' }}">
@@ -238,6 +273,12 @@
         </select></label>
       <span id="contractorTxt" class="modehint"></span>
     </span>
+    <div id="hpctl" class="refonly">
+      <div class="hphead">Hardpoint order<span class="hptotal"></span></div>
+      <div class="hprows"></div>
+      <div class="ctl"><button class="btn" id="hpAdd">+ Add flag</button>
+        <span class="hplock"></span></div>
+    </div>
   </div>
 </header>
 <div id="results">
@@ -266,6 +307,10 @@
     <div class="bomb" data-b="1"><div class="bh"><span class="bn">Compound 2</span><span class="bf">2:00</span></div><div class="bs"></div><div class="bar"><div class="fill"></div></div><div class="arm"></div><div class="def"></div></div>
     <div class="bomb" data-b="2"><div class="bh"><span class="bn">Great Wall</span><span class="bf">3:00</span></div><div class="bs"></div><div class="bar"><div class="fill"></div></div><div class="arm"></div><div class="def"></div></div>
   </div>
+</div>
+<div id="hppanel">
+  <div class="hptop"><span class="phase"></span><span class="nexttxt"></span></div>
+  <div class="hpslots"></div>
 </div>
 <div id="grid"><div class="empty">Waiting for nodes to report…</div></div>
 <div id="standby"></div>
@@ -429,6 +474,7 @@ function renderGame(){
   startStop.classList.toggle('danger', game.running);
   renderResults();
   renderRush();
+  renderHp();
 }
 // Domination scoreboard: live team scores (with the rubber-band rate each team
 // is currently scoring at), points held, and held time; the winner when over.
@@ -443,16 +489,19 @@ function renderResults(){
   const sc = game.score;
   if (!sc || game.mode === 'rush'){ resultsEl.style.display = 'none'; return; }
   const isDom = game.mode === 'domination';
+  const isHp = game.mode === HP_MODE;
   const over = !game.running && game.remaining_s < game.duration_s;
   const q = s => resultsEl.querySelector(s);
   resultsEl.style.display = 'block';
   resultsEl.classList.toggle('count', !isDom);
-  const unit = n => n + (n === 1 ? ' flag' : ' flags');
+  const unit = n => n + (isHp ? (n === 1 ? ' hardpoint' : ' hardpoints')
+                              : (n === 1 ? ' flag' : ' flags'));
   const neutral = !isDom && game.koth ? game.koth.neutral : 0;
-  q('.sch').textContent = isDom ? 'Score' : 'Flags';
-  q('.rtitle').textContent = (game.running ? (isDom ? 'SCORE' : 'FLAGS HELD')
+  q('.rtitle').textContent = (game.running ? (isDom ? 'SCORE' : isHp ? 'HARDPOINTS WON' : 'FLAGS HELD')
       : (game.remaining_s === 0 ? 'GAME OVER — TIME!' : (over ? 'GAME STOPPED' : 'READY')))
-      + (neutral ? ' · ' + neutral + ' neutral' : '');
+      + (neutral ? ' · ' + neutral + (isHp ? ' with no winner' : ' neutral') : '');
+  q('.sch').textContent = isDom ? 'Score' : isHp ? 'Won' : 'Flags';
+  q('.plist').style.display = isHp ? 'none' : '';   // the Hardpoint panel lists them
   const hasGreen = sc.green !== undefined;     // Contractor in this round
   const sides = SIDES.filter(t => sc[t] !== undefined);
   const hi = Math.max(...sides.map(t => sc[t]));
@@ -544,6 +593,101 @@ function renderRush(){
         ? 'defuse ' + (r.defuse_hold_s||0).toFixed(1) + 's / ' + game.defuse_s + 's' : '';
   });
 }
+// King of the Hill (Hardpoint): the plan's flags in order, each one's result,
+// the live one's countdown and owner, and the warning for the next. Driven by
+// the server's game.hp (round) and game.hp_plan (the referee's plan).
+const HP_MODE = 'koth_hardpoint';
+const hpEl = document.getElementById('hppanel');
+const SIDE_NAME = {red:'Red', blue:'Blue', green:'the Contractor'};
+const WON_TXT = {red:'RED WON', blue:'BLUE WON', green:'CONTRACTOR', none:'NO WINNER'};
+function flagOwner(id){ const n = nodes['flag/' + id]; return n ? (n.data.owner || 'none') : 'none'; }
+function renderHp(){
+  if (game.mode !== HP_MODE){ hpEl.style.display = 'none'; return; }
+  hpEl.style.display = 'block';
+  const hp = game.hp, plan = hp ? hp.plan : (game.hp_plan || []);
+  const phase = hpEl.querySelector('.phase'), nt = hpEl.querySelector('.nexttxt');
+  const live = hp && !hp.done ? hp.slot : -1;
+  if (!plan.length){ phase.textContent = 'HARDPOINT — no flags in the order yet';
+    nt.textContent = ''; hpEl.querySelector('.hpslots').innerHTML = ''; return; }
+  if (!hp){ phase.textContent = 'HARDPOINT — ' + plan.length + ' in the order, press Start'; nt.textContent = ''; }
+  else if (hp.done){ phase.textContent = 'HARDPOINT — all played'; nt.textContent = ''; }
+  else {
+    phase.textContent = 'LIVE: ' + nodeName(plan[live].id).toUpperCase() + ' · ' + fmt(hp.left_s) + ' left'
+        + (game.running ? '' : ' (paused)');
+    const nx = plan[live + 1];
+    nt.textContent = nx ? 'Next: ' + nodeName(nx.id) + ' in ' + fmt(hp.left_s) : 'Last hardpoint';
+    nt.classList.toggle('warn', !!nx && hp.left_s <= (hp.warn_s || 15));
+  }
+  hpEl.querySelector('.hpslots').innerHTML = plan.map((e, i) => {
+    const res = hp ? hp.results[i] : null;
+    let cls = 'hpslot', st = 'UP NEXT', big = '', sub = '';
+    if (res){ cls += ' won-' + res; st = WON_TXT[res] || res; }
+    else if (i === live){ cls += ' live'; st = 'LIVE'; big = fmt(hp.left_s);
+      const o = flagOwner(e.id); sub = SIDES.includes(o) ? 'held by ' + SIDE_NAME[o] : 'neutral'; }
+    else if (hp && !hp.done && i === live + 1 && hp.roles[e.id] === 'next'){ cls += ' next'; st = 'NEXT'; }
+    else st = hp ? 'PENDING' : '#' + (i + 1);
+    return '<div class="' + cls + '"><div class="sh"><span class="sn">' + (i + 1) + '. '
+        + esc(nodeName(e.id)) + '</span><span class="st">' + fmt(e.s) + '</span></div>'
+        + '<div class="ss">' + st + '</div>' + (big ? '<div class="sl">' + big + '</div>' : '')
+        + (sub ? '<div class="so">' + sub + '</div>' : '') + '</div>';
+  }).join('');
+}
+// Referee plan editor: order, flag and minutes per row. Every change sends the
+// whole plan; the server refuses edits while a Hardpoint round is running.
+const hpCtl = document.getElementById('hpctl');
+let hpShown = null;   // plan JSON the editor last drew
+function hpFlagIds(plan){
+  const ids = new Set(plan.map(e => e.id));
+  for (const k in nodes) if (nodes[k].data.type === 'flag') ids.add(nodes[k].data.id);
+  return [...ids].sort((a, b) => nodeName(a).localeCompare(nodeName(b)));
+}
+function renderHpEditor(force){
+  const plan = game.hp_plan || [], key = JSON.stringify(plan) + hpFlagIds(plan).join();
+  const locked = game.running && game.mode === HP_MODE;
+  if (force || (key !== hpShown && !hpCtl.contains(document.activeElement))){
+    hpShown = key;
+    const ids = hpFlagIds(plan);
+    hpCtl.querySelector('.hprows').innerHTML = plan.map((e, i) =>
+      '<div class="hprow" data-i="' + i + '"><span class="num">' + (i + 1) + '.</span>'
+      + '<select class="sel hpflag">' + ids.map(id => '<option value="' + esc(id) + '"'
+          + (id === e.id ? ' selected' : '') + '>' + esc(nodeName(id)) + '</option>').join('') + '</select>'
+      + '<input class="hpmin" type="number" min="0.5" max="30" step="0.5" value="' + (e.s / 60) + '"> min'
+      + '<button class="btn hpup" title="Move up">▲</button><button class="btn hpdn" title="Move down">▼</button>'
+      + '<button class="btn danger hpdel" title="Remove">✕</button></div>').join('');
+  }
+  const total = plan.reduce((a, e) => a + e.s, 0);
+  hpCtl.querySelector('.hptotal').textContent = plan.length
+      ? plan.length + (plan.length === 1 ? ' flag' : ' flags') + ', game length ' + fmt(total) : 'no flags yet';
+  hpCtl.querySelectorAll('select, input, button').forEach(el => el.disabled = locked);
+  hpCtl.querySelector('.hplock').textContent = locked ? 'Stop the round to change the order.' : '';
+}
+function hpRead(){
+  return [...hpCtl.querySelectorAll('.hprow')].map(r => ({id: r.querySelector('.hpflag').value,
+      s: Math.round(Math.max(0.25, parseFloat(r.querySelector('.hpmin').value) || 3) * 60)}));
+}
+function hpSend(plan){
+  game.hp_plan = plan; renderHpEditor(true);
+  sendCmd({scope:'game', action:'sethpplan', plan});
+}
+hpCtl.addEventListener('change', () => hpSend(hpRead()));
+hpCtl.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const plan = hpRead();
+  if (b.id === 'hpAdd'){
+    const used = new Set(plan.map(x => x.id));
+    const ids = hpFlagIds(plan); if (!ids.length) return;
+    const last = plan.length ? plan[plan.length - 1].s : 180;
+    plan.push({id: ids.find(id => !used.has(id)) || ids[0], s: last});
+    return hpSend(plan);
+  }
+  const row = b.closest('.hprow'); if (!row) return;
+  const i = +row.dataset.i;
+  if (b.classList.contains('hpdel')) plan.splice(i, 1);
+  else if (b.classList.contains('hpup') && i > 0) [plan[i-1], plan[i]] = [plan[i], plan[i-1]];
+  else if (b.classList.contains('hpdn') && i < plan.length - 1) [plan[i+1], plan[i]] = [plan[i], plan[i+1]];
+  else return;
+  hpSend(plan);
+});
 function ensureTile(key){
   let el = document.getElementById('tile-'+key);
   if (el) return el;
@@ -664,7 +808,11 @@ function drawFlagScreen(cv, n){
   const ctx = cv.getContext('2d');
   oledMono = H === 32;
   const owner = n.stale ? 'none' : d.owner;
-  const ownerTxt = {red:'RED', blue:'BLUE', green:'CONTRACTOR'}[owner] || 'NEUTRAL';
+  // A locked role replaces the owner word (roleBanner() in main.cpp).
+  const role = game.hp && game.hp.roles ? game.hp.roles[d.id] : null;
+  const ownerTxt = role === 'pending' ? 'STANDBY' : role === 'next' ? 'NEXT UP'
+      : role && role.startsWith('hold:') ? WON_TXT[role.slice(5)]
+      : ({red:'RED', blue:'BLUE', green:'CONTRACTOR'}[owner] || 'NEUTRAL');
   const up = !n.stale, srv = up ? 'SRV OK' : 'NO SRV';
   ctx.fillStyle = OLED.black; ctx.fillRect(0, 0, 128, H);
   const ver = 'v' + (d.fw != null ? d.fw : '?');
@@ -754,7 +902,12 @@ function render(){
     shown++;
     el.classList.toggle('offline', n.stale);
     el.querySelector('.name').textContent = nodeName(n.data.id);
-    el.querySelector('.type').textContent = n.data.type||'';
+    const hpRole = n.data.type === 'flag' && game.hp && !game.hp.done ? game.hp.roles[n.data.id] : null;
+    const typeEl = el.querySelector('.type');
+    typeEl.textContent = !hpRole ? (n.data.type||'') : hpRole === 'live' ? 'LIVE HARDPOINT'
+        : hpRole === 'next' ? 'NEXT' : hpRole === 'pending' ? 'standby' : WON_TXT[hpRole.slice(5)];
+    typeEl.classList.toggle('role', hpRole === 'live' || hpRole === 'next');
+    el.classList.toggle('hplive', hpRole === 'live');
     el.querySelector('.dot').className = 'dot ' + (n.stale ? 'off' : 'on');
     const rRow = el.querySelector('.row.red'), bRow = el.querySelector('.row.blue');
     rRow.classList.toggle('own', n.data.owner === 'red' && !n.stale);
@@ -781,6 +934,7 @@ function render(){
       : !shown ? 'No points are in play in ' + (MODE_LABELS[game.mode] || game.mode) + ' mode.'
       : IS_REF ? 'Standing by (not used in this mode): ' + standby.sort().join(', ') : '';
   renderResults();
+  if (IS_REF && game.mode === HP_MODE) renderHpEditor();   // new flags join the menus
 }
 // Controls.
 grid.addEventListener('click', (e) => {
@@ -837,6 +991,12 @@ es.onmessage = (e) => {
     domCtl.style.display = (d.mode === 'domination') ? 'inline-flex' : 'none';
     if (d.catchup) catchupSel.value = d.catchup;
     kothCtl.style.display = CONTRACTOR_MODES.includes(d.mode) ? 'inline-flex' : 'none';
+    const isHp = d.mode === HP_MODE;
+    hpCtl.style.display = isHp ? 'flex' : 'none';
+    // Hardpoint: the game length is the plan's total, so the minutes box follows it.
+    minutesEl.disabled = isHp && (d.hp_plan || []).length > 0;
+    if (minutesEl.disabled && document.activeElement !== minutesEl)
+      minutesEl.value = Math.round(d.hp_plan.reduce((a, e) => a + e.s, 0) / 6) / 10;
     contractorSel.value = d.contractor ? 'on' : 'off';
     document.getElementById('contractorTxt').textContent = d.contractor
         ? 'Contractor is ON: press red and blue together to take a flag for the Contractor.'
@@ -869,9 +1029,25 @@ es.onmessage = (e) => {
         }
       }
     }
+    if (audioOn && d.mode === HP_MODE && d.hp && !d.hp.done) {
+      const ph = prev.mode === HP_MODE ? prev.hp : null, plan = d.hp.plan, i = d.hp.slot;
+      const fresh = !ph || (!prev.running && d.running && d.remaining_s >= d.duration_s - 2);
+      if (ph && !fresh && i > ph.slot) {
+        const r = d.hp.results[i - 1] || 'none';
+        announce('hp_won_' + r, r === 'none' ? 'Nobody held ' + nodeName(plan[i-1].id) + '.'
+            : cap(SIDE_NAME[r]) + ' won ' + nodeName(plan[i-1].id) + '.', SIDES.includes(r) ? r : null);
+      }
+      if (fresh ? d.running : i !== ph.slot)
+        announce('hp_live_' + plan[i].id, 'Hardpoint: ' + nodeName(plan[i].id) + ' is live.', null);
+      const nx = plan[i + 1];
+      if (nx && d.hp.roles[nx.id] === 'next' && !(ph && ph.slot === i && ph.roles[nx.id] === 'next'))
+        announce('hp_next_' + nx.id, 'Hardpoint moves to ' + nodeName(nx.id) + ' in '
+            + (d.hp.warn_s || 15) + ' seconds.', null);
+    }
     const activeChanged = String(d.active) !== String(game.active);
     document.body.classList.toggle('notime', d.show_time === false);
-    game = d; renderGame(); if (simMode !== 'off' || activeChanged) render(); return;
+    game = d; renderGame(); if (IS_REF && d.mode === HP_MODE) renderHpEditor();
+    if (simMode !== 'off' || activeChanged || d.mode === HP_MODE) render(); return;
   }
   const key = d.type + '/' + d.id;
   const prev = nodes[key];
