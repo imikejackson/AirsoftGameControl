@@ -632,7 +632,7 @@ is planned. The OLED is auto-detected (confirmed working on Great Wall).
 power switch on each box, and all run firmware v55. The LED strips were unplugged that
 evening to be fed through clear PVC tubing for protection. Delta's original 5 V brick is
 faulty: after the user swapped bricks between Delta and Great Wall, the "power" resets
-followed the brick to Great Wall (9 drops in 6 hours, 6 minutes to 2 hours apart, nobody
+followed the brick to Great Wall (7 drops from 12:24 to 16:51, 6 minutes to 2 hours apart, nobody
 touching it), and Delta had none. Don't put that brick in a control point. Power
 switching now also logs as `cause: power`, so for these flags read power resets alongside
 when the user was working on them.
